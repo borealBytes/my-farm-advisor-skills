@@ -40,6 +40,13 @@ must cover the same years as the weather tables. Soil is never read: discovery
 selects boundary, weather, CDL, and shared maturity patterns only, and
 `assert_schema` rejects a soil-named path outright if one is ever passed in.
 
+**Sample.** The bundled runtime is three growers of ten fields each: Illinois and
+Iowa are corn–soybean rotations on large CSB blocks plus smaller hand-traced OSM
+parcels, and Nebraska is a corn-dominant corn/soy farm on large CSB blocks in
+York County. No irrigation input exists anywhere in the runtime — no attribute,
+no pivot polygons — so describe Nebraska as a corn-dominant corn/soy system and
+keep any center-pivot remark to regional context. Do not infer water.
+
 ## Outputs
 
 Written to `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/field-eda` by default

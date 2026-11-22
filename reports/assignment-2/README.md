@@ -18,7 +18,8 @@ GitHub shows `.html` files as source, not as a rendered page. Two ways to read i
 
 ## What is inside
 
-- Cover and dataset snapshot: 3 growers, 30 fields, 150 CDL field-years.
+- Cover and dataset snapshot: 3 growers, 30 fields, 150 CDL field-years, plus a
+  short note on what each grower's farming system is.
 - Five headline numbers and the five findings that survived the checks.
 - One section per category — boundaries, cropland history, seasonal weather,
   maturity fit and field signals — with every figure, its question/story/caveat,

@@ -37,6 +37,12 @@ They contain no personal or proprietary farm data.
 - Size and boundary source are confounded in this dataset, so the analysis
   reports both the per-grower area–compactness correlation and the CSB-versus-OSM
   rank comparison, and the output says so in its own header note.
+- No irrigation dataset is used, because none exists in the runtime: the ten
+  Nebraska fields are whole CSB blocks of 174–211 ha (compactness 0.28–0.56), not
+  pivot circles. A 2026-11-22 Overpass check of the farm window returned no ways
+  tagged `irrigation=pivot`, and only two near-circular farmland polygons inside
+  a roughly 60 by 50 km window. Center-pivot irrigation is therefore regional
+  context for York County, never a measured property of these fields.
 
 ### Crops
 

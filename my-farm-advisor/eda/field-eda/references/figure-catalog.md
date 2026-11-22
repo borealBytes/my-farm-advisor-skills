@@ -72,7 +72,8 @@ authoritative wording.
 - **Content:** per grower — corn and soybean share of field-years, corn-after-corn
   rate with a Wilson interval, mean Shannon diversity, most common rotation
   pattern; plus a chi-square test of crop class against grower with Cramér's V.
-- **Story:** continuous corn is a Nebraska property, not a dataset artefact.
+- **Story:** corn dominance is a Nebraska property, not a dataset artefact: 80% of
+  its field-years are corn, against 48% in Iowa and 56% in Illinois.
 - **Caveat:** field-years within a field are not independent. The interval is
   descriptive.
 

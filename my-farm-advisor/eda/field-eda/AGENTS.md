@@ -38,6 +38,10 @@ maturity data. It is an analysis consumer of the data pipeline, not part of it.
 - Maturity fit is a county-level verdict. Do not rank fields on it: field spread
   is NASA POWER grid spread, and the county target is not derived from these
   fields.
+- Do not infer irrigation. No irrigation input exists — no attribute, no pivot
+  polygons — and the Nebraska fields are digitised as whole CSB blocks, not
+  circles. Describe that farm as a corn-dominant corn/soy system and keep any
+  center-pivot remark regional and labelled as context.
 
 ## Figure rules
 

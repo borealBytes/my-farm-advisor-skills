@@ -676,6 +676,16 @@ def build(runtime: Path, out_path: Path) -> None:
     ne_cac = metric(cdl_rows, "NE", "corn_after_corn_rate")
     il_cac = metric(cdl_rows, "IL", "corn_after_corn_rate")
     ia_cac = metric(cdl_rows, "IA", "corn_after_corn_rate")
+    ne_corn_share = metric(cdl_rows, "NE", "corn_share_field_years")
+    ne_soy_share = metric(cdl_rows, "NE", "soybean_share_field_years")
+    ne_area_low = min(
+        as_float(row["area_ha"]) for row in field_metrics
+        if row["grower"] == "NE" and as_float(row["area_ha"])
+    )
+    ne_area_high = max(
+        as_float(row["area_ha"]) for row in field_metrics
+        if row["grower"] == "NE" and as_float(row["area_ha"])
+    )
     ne_gdd = metric(weather_rows, "NE", "seasonal_gdd_mean")
     il_gdd = metric(weather_rows, "IL", "seasonal_gdd_mean")
     ia_gdd = metric(weather_rows, "IA", "seasonal_gdd_mean")
@@ -879,13 +889,16 @@ def build(runtime: Path, out_path: Path) -> None:
 
   <h3>1.2 Rotation is the sharpest between-grower contrast</h3>
   <p>
-    Nebraska runs continuous corn: {pct(ne_cac)} of eligible corn field-years
-    follow corn. Illinois and Iowa alternate, at {pct(il_cac)} and {pct(ia_cac)}.
-    The crop-mix association across growers is real but moderate (Cramér's V
-    0.24), because Illinois and Iowa are more similar to each other than either
-    is to Nebraska. Continuity makes it concrete: {pct(ne_run3)} of Nebraska
-    fields have held corn for three or more consecutive years, and
-    {pct(ne_all_corn)} never left corn in the five-year window.
+    Nebraska is the corn-dominant system: {pct(ne_corn_share)} of its field-years
+    are corn against {pct(ne_soy_share)} soybean, and {pct(ne_cac)} of eligible
+    corn field-years follow corn. Illinois and Iowa alternate, at {pct(il_cac)}
+    and {pct(ia_cac)}. The crop-mix association across growers is real but
+    moderate (Cramér's V 0.24), because Illinois and Iowa are more similar to
+    each other than either is to Nebraska. Continuity makes it concrete:
+    {pct(ne_run3)} of Nebraska fields have held corn for three or more
+    consecutive years, and {pct(ne_all_corn)} never left corn in the five-year
+    window — so the farm is a corn/soy system that leans hard on corn, not a
+    clean alternation.
   </p>
 
   <h3>1.3 Weather is a grower and year covariate — not a field one</h3>
@@ -940,6 +953,20 @@ def build(runtime: Path, out_path: Path) -> None:
     Software: {html.escape(version_text)}. D1 and D2 are derived for this report;
     A1–A4 are the subskill's analysis tables.
   </p>
+
+  <h3>What each grower is</h3>
+  <p>
+    Illinois and Iowa are corn–soybean rotations: the dominant pattern is a
+    two-year alternation, laid on a mix of large CSB blocks and smaller
+    hand-traced OSM parcels. Nebraska is corn-dominant — {pct(ne_corn_share)} of
+    its field-years are corn against {pct(ne_soy_share)} soybean, and
+    {pct(ne_all_corn)} of its fields never leave corn — on the largest blocks in
+    the sample, {fmt0(ne_area_low)}–{fmt0(ne_area_high)} ha. The farm sits in York
+    County, central Nebraska, in the center-pivot irrigated corn/soy belt. That
+    last point is regional context, not a measurement: the runtime carries no
+    irrigation attribute and the ten fields are digitised as whole blocks rather
+    than pivot circles (§7).
+  </p>
 </section>
 
 {''.join(sections_html)}
@@ -957,6 +984,13 @@ def build(runtime: Path, out_path: Path) -> None:
     <li><b>Source and size are confounded.</b> CSB fields are both larger and
     less compact. The analysis reports the within-source correlation alongside
     the between-source comparison rather than attributing the effect to one.</li>
+    <li><b>Irrigation is context, not data.</b> The runtime carries no irrigation
+    attribute, and the ten Nebraska fields are digitised as whole CSB blocks of
+    {fmt0(ne_area_low)}–{fmt0(ne_area_high)} ha, not pivot circles. A check of
+    the farm window found no OpenStreetMap ways tagged
+    <code>irrigation=pivot</code>, so a pivot-footprint comparison is not
+    possible from the current sources. York County's center-pivot belt is
+    regional context only; nothing here measures water.</li>
     <li><b>Small n.</b> Thirty fields and fifteen grower-years support effect
     sizes and intervals, not population claims about “growers” in general.</li>
     <li><b>Maturity fit is not yield.</b> The county RM target is a county-average

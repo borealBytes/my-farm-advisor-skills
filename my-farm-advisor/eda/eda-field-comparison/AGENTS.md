@@ -29,13 +29,14 @@ Read `GUIDE.md` first, then `profiles/assignment2.json` and
 - Do not generate dashboards or reports. Stop at PNG, CSV, and JSON.
 - Keep weather analysis at the POWER-cell or farm-year level; never treat 30
   fields as 30 independent weather series.
-- Keep the Phase 1 surface small: A2, B1, C3 plus shared contract/load/derive.
+- Implemented surface is A1, A2, A3, B1, B2, B3, C1, C2, C3 plus shared
+  contract/load/derive/style. Do not add new analyses without an explicit request.
 
 ## Local validation
 
 Run `./scripts/validate.sh` from the repository root after structural changes.
-For runnable changes, run the module's `--list` command and a full Phase 1 pass
-against the runtime data when available.
+For runnable changes, run the module's `--list` command and a full pass against
+the runtime data when available.
 
 ## Local-delta-only reminder
 

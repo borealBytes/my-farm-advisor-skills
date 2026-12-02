@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the Phase 1 field-comparison EDA (A2, B1, C3).
+"""Run the Phase 2 field-comparison EDA (A1, A2, A3, B1, B2, B3, C1, C2, C3).
 
 Outputs are written only under the runtime EDA directory:
 
@@ -38,21 +38,26 @@ from src.load import (
 )
 from src.plots_boundary import plot_a2
 from src.plots_cdl import plot_b1
+from src.plots_climatology import plot_c1
+from src.plots_composition import plot_b2
+from src.plots_coverage import plot_a3
+from src.plots_distributions import plot_c2
+from src.plots_field_size import plot_a1
+from src.plots_rotation import plot_b3
 from src.plots_weather import plot_c3
 
 IMPLEMENTED = {
-    "a2": "Field boundary maps and geometry table",
-    "b1": "Dominant CDL crop sequence heatmaps",
-    "c3": "Farm-year precipitation/GDD climate space",
-}
-PLANNED = {
     "a1": "Field-size distribution",
+    "a2": "Field boundary maps and geometry table",
     "a3": "Selected vs eligible sample coverage",
+    "b1": "Dominant CDL crop sequence heatmaps",
     "b2": "Farm-year crop composition",
     "b3": "Rotation transition comparison",
     "c1": "Seasonal climatology",
     "c2": "Growing-season distributions",
+    "c3": "Farm-year precipitation/GDD climate space",
 }
+PLANNED: dict[str, str] = {}
 
 
 def _parse_figures(raw: str) -> list[str]:
@@ -95,13 +100,14 @@ def _manifest(
             "boundary_rows": int(len(farm.boundary)),
             "cdl": farm.paths["cdl"],
             "cdl_rows": int(len(farm.cdl)),
+            "csb_selection": farm.paths.get("csb_selection"),
             "weather_files": farm.paths["weather_files"],
             "weather_rows": int(len(farm.weather)),
         }
     return {
         "module": "eda-field-comparison",
         "module_version": __version__,
-        "phase": "phase-1",
+        "phase": "phase-2",
         "profile": profile["profile"],
         "profile_path": str(profile_path),
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -142,7 +148,7 @@ def _manifest(
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Phase 1 field-level EDA for the Assignment 2 profile."
+        description="Phase 2 field-level EDA for the Assignment 2 profile."
     )
     parser.add_argument(
         "--profile",
@@ -161,13 +167,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--figures",
-        default="a2,b1,c3",
-        help="Comma-separated figure ids to render (default: a2,b1,c3)",
+        default="a1,a2,a3,b1,b2,b3,c1,c2,c3",
+        help="Comma-separated figure ids to render (default: all nine figures)",
     )
     parser.add_argument(
         "--list",
         action="store_true",
-        help="List implemented and planned figures, then exit",
+        help="List implemented figures, then exit",
     )
     return parser
 
@@ -176,11 +182,8 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
     if args.list:
-        print("Implemented in Phase 1:")
+        print("Implemented figures:")
         for key, description in IMPLEMENTED.items():
-            print(f"  {key:3s}  {description}")
-        print("\nPlanned for Phase 2:")
-        for key, description in PLANNED.items():
             print(f"  {key:3s}  {description}")
         return 0
 
@@ -194,7 +197,7 @@ def main(argv: list[str] | None = None) -> int:
         else data_root / "data-pipeline" / "eda" / "field-comparison" / profile["profile"]
     )
 
-    print("Phase 1 field-comparison EDA")
+    print("Phase 2 field-comparison EDA")
     print(f"  profile : {profile['profile']} ({profile_path})")
     print(f"  data    : {data_root}")
     print(f"  output  : {output_dir}")
@@ -230,6 +233,14 @@ def main(argv: list[str] | None = None) -> int:
     years = [int(year) for year in profile["expected"]["cdl_years"]]
     artifacts: dict[str, dict[str, Path]] = {}
 
+    if "a1" in figure_ids:
+        artifacts["a1"] = plot_a1(
+            farms,
+            figures_dir / "a1_field_size_distribution.png",
+            tables_dir / "a1_field_size_distribution.csv",
+        )
+        print(f"  wrote {artifacts['a1']['figure']}")
+
     if "a2" in figure_ids:
         artifacts["a2"] = plot_a2(
             farms,
@@ -238,6 +249,15 @@ def main(argv: list[str] | None = None) -> int:
             tables_dir / "a2_field_boundaries.csv",
         )
         print(f"  wrote {artifacts['a2']['figure']}")
+
+    if "a3" in figure_ids:
+        artifacts["a3"] = plot_a3(
+            farms,
+            figures_dir / "a3_sample_coverage.png",
+            tables_dir / "a3_eligible_quintiles.csv",
+            tables_dir / "a3_selected_fields.csv",
+        )
+        print(f"  wrote {artifacts['a3']['figure']}")
 
     if "b1" in figure_ids:
         artifacts["b1"] = plot_b1(
@@ -248,6 +268,43 @@ def main(argv: list[str] | None = None) -> int:
             tables_dir / "b1_rotation_summary.csv",
         )
         print(f"  wrote {artifacts['b1']['figure']}")
+
+    if "b2" in figure_ids:
+        artifacts["b2"] = plot_b2(
+            farms,
+            years,
+            figures_dir / "b2_crop_composition.png",
+            tables_dir / "b2_crop_composition.csv",
+            tables_dir / "b2_crop_composition_summary.csv",
+        )
+        print(f"  wrote {artifacts['b2']['figure']}")
+
+    if "b3" in figure_ids:
+        artifacts["b3"] = plot_b3(
+            farms,
+            years,
+            figures_dir / "b3_rotation_transitions.png",
+            tables_dir / "b3_rotation_transitions.csv",
+            tables_dir / "b3_rotation_summary.csv",
+        )
+        print(f"  wrote {artifacts['b3']['figure']}")
+
+    if "c1" in figure_ids:
+        artifacts["c1"] = plot_c1(
+            farms,
+            figures_dir / "c1_seasonal_climatology.png",
+            tables_dir / "c1_seasonal_climatology.csv",
+        )
+        print(f"  wrote {artifacts['c1']['figure']}")
+
+    if "c2" in figure_ids:
+        artifacts["c2"] = plot_c2(
+            farms,
+            figures_dir / "c2_growing_season_distributions.png",
+            tables_dir / "c2_growing_season_cells.csv",
+            tables_dir / "c2_growing_season_summary.csv",
+        )
+        print(f"  wrote {artifacts['c2']['figure']}")
 
     if "c3" in figure_ids:
         artifacts["c3"] = plot_c3(

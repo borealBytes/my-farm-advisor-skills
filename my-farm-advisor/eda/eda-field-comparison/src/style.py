@@ -80,6 +80,24 @@ FARM_COLORS = {
     "NE": "#7570B3",
 }
 
+UNMAPPED_LABEL = "Unmapped / No Data"
+UNMAPPED_COLOR = "#D5D5D5"
+
+MONTH_ABBR = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+]
+
 FIGURE_DPI = 300
 
 plt.rcParams.update(

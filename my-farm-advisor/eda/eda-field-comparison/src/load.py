@@ -7,6 +7,7 @@ optional county-context layer:
 * boundary  - farm-level GeoJSON with ten field polygons
 * cdl       - 2019-2023 full crop-composition table
 * weather   - concatenated per-field daily weather CSVs
+* selection - existing CSB expansion diagnostics (eligible pool counts/ranges)
 * county    - local Census TIGER outlines under ``shared/geoadmin`` (read-only)
 
 Validation lives in :mod:`src.contract`; this module only reads and normalises.
@@ -66,7 +67,7 @@ class CountyData:
 
 @dataclass
 class FarmData:
-    """All Phase 1 inputs for one farm."""
+    """All inputs for one farm."""
 
     key: str
     grower: str
@@ -82,6 +83,7 @@ class FarmData:
     inventory: pd.DataFrame
     cdl: pd.DataFrame
     weather: pd.DataFrame
+    selection: dict[str, Any] = field(default_factory=dict)
     paths: dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -143,11 +145,13 @@ def load_farm(spec: dict[str, Any], data_root: Path) -> FarmData:
         / f"{spec['table_prefix']}_cdl_2019_2023_full_composition.csv"
     )
     weather_paths = sorted(farm_dir.glob("fields/*/weather/daily_weather.csv"))
+    selection_path = farm_dir / "manifests" / "csb_farm_expansion.json"
 
     for label, path in (
         ("boundary", boundary_path),
         ("field inventory", inventory_path),
         ("CDL composition", cdl_path),
+        ("CSB selection diagnostics", selection_path),
     ):
         if not path.is_file():
             raise DataError(f"{spec['key']}: {label} not found at {path}")
@@ -165,6 +169,10 @@ def load_farm(spec: dict[str, Any], data_root: Path) -> FarmData:
     cdl["field_id"] = cdl["field_id"].astype(str)
     cdl["year"] = cdl["year"].astype(int)
     cdl = cdl.sort_values(["field_id", "year", "pct"], ascending=[True, True, False])
+
+    selection = json.loads(selection_path.read_text(encoding="utf-8"))
+    if not isinstance(selection, dict):
+        raise DataError(f"{spec['key']}: CSB selection diagnostics are not an object")
 
     weather_frames = []
     for path in weather_paths:
@@ -189,11 +197,13 @@ def load_farm(spec: dict[str, Any], data_root: Path) -> FarmData:
         inventory=inventory,
         cdl=cdl,
         weather=weather,
+        selection=selection,
         paths={
             "farm_dir": str(farm_dir),
             "boundary": str(boundary_path),
             "inventory": str(inventory_path),
             "cdl": str(cdl_path),
+            "csb_selection": str(selection_path),
             "weather_files": [str(path) for path in weather_paths],
         },
     )

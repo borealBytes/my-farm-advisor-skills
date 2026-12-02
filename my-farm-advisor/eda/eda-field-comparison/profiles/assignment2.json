@@ -18,6 +18,11 @@
     "weather_start": "2021-01-01",
     "weather_end": "2025-12-31",
     "weather_rows_per_field": 1826,
+    "power_cells_per_farm": {
+      "il": 1,
+      "ia": 2,
+      "ne": 2
+    },
     "county_layer": {
       "source_name": "census-tiger-line",
       "vintage": "2025"
@@ -67,8 +72,11 @@
     "Only three farms in three states are present. State, county, climate, farm size, and management are confounded; no farm-level inference is possible.",
     "Weather is sampled at NASA POWER 0.5 x 0.625 degree grid cells. IL has 1 cell, IA has 2, and NE has 2, so weather replication is 5 cells rather than 30 fields. Fields in one cell share an identical daily series.",
     "CDL tables cover 2019-2023 for all farms. Nebraska has no 2024/2025 CDL raster, and no farm has tabular CDL beyond 2023; no 2024/2025 crop history is used.",
-    "Weather covers 2021-2025 while CDL covers 2019-2023, so the joint crop-weather window is 2021-2023. No joint crop-weather model is produced in Phase 1.",
+    "Weather covers 2021-2025 while CDL covers 2019-2023, so the joint crop-weather window is 2021-2023. No joint crop-weather model is produced.",
     "CDL composition includes 0-5.7 percent unmapped or No Data pixels, and dominant-class shares include edge and minor classes. CDL is a classification product, not ground truth.",
+    "The A3 eligible-pool counts and size-quintile ranges come from the existing CSB expansion manifest. They describe that pool only; the 10-field selection is purposive and size-stratified, so A3 makes no random-sampling or representativeness claim.",
+    "B3 persistence is the descriptive share of observed consecutive-year transitions that keep the same dominant crop. Four transitions per field and ten fields per farm do not support a rotation probability, Markov estimate, or hypothesis test.",
+    "C1 and C2 use POWER cell-year aggregates. Observed min-max bands and cell spreads are not confidence intervals, and five years are too few for distributional or trend inference.",
     "The boundary crop label comes from USDA CSB and matches the 2023 CDL dominant class on all 30 fields. It is not a 2024 observation.",
     "County outlines come from the local Census TIGER 2025 layer and are used only for visual context. They are not a farm boundary or management source.",
     "No yield, management, input, or soil data are present. No performance, practice, or soil-driven claim is supported.",

@@ -207,3 +207,397 @@ def convex_hull_points(x: pd.Series, y: pd.Series) -> np.ndarray | None:
     if hull.geom_type != "Polygon":
         return None
     return np.asarray(hull.exterior.coords)
+
+
+def field_size_table(
+    boundary: pd.DataFrame,
+    *,
+    farm: str,
+    state: str,
+    label: str,
+) -> pd.DataFrame:
+    """Return one row per field with within-farm size ranks and shares."""
+    frame = boundary[["field_id", "crop", "area_ha_est", "area_acres"]].copy()
+    frame["field_id"] = frame["field_id"].astype(str)
+    frame = frame.rename(columns={"area_ha_est": "area_ha"})
+    frame = frame.sort_values(["area_ha", "field_id"], ascending=[False, True])
+    total = float(frame["area_ha"].sum())
+    median = float(frame["area_ha"].median())
+    frame["within_farm_rank"] = np.arange(1, len(frame) + 1)
+    frame["share_of_farm_area_pct"] = frame["area_ha"] / total * 100.0
+    frame["cumulative_area_share_pct"] = (
+        frame["area_ha"].cumsum() / total * 100.0
+    )
+    frame["area_ratio_to_farm_median"] = frame["area_ha"] / median
+    frame["farm_total_ha"] = total
+    frame["farm_median_ha"] = median
+    frame["farm_min_ha"] = float(frame["area_ha"].min())
+    frame["farm_max_ha"] = float(frame["area_ha"].max())
+    frame["farm"] = farm
+    frame["state"] = state
+    frame["label"] = label
+    return frame[
+        [
+            "field_id",
+            "farm",
+            "state",
+            "label",
+            "crop",
+            "area_ha",
+            "area_acres",
+            "within_farm_rank",
+            "share_of_farm_area_pct",
+            "cumulative_area_share_pct",
+            "area_ratio_to_farm_median",
+            "farm_total_ha",
+            "farm_median_ha",
+            "farm_min_ha",
+            "farm_max_ha",
+        ]
+    ].reset_index(drop=True)
+
+
+def rotation_transition_table(
+    dominant: pd.DataFrame,
+    field_ids: list[str],
+    years: list[int],
+    *,
+    farm: str,
+    state: str,
+    label: str,
+) -> pd.DataFrame:
+    """Return every consecutive-year dominant-crop transition for every field."""
+    wide = dominant.pivot(index="field_id", columns="year", values="crop_name")
+    wide = wide.reindex(index=field_ids, columns=years)
+    rows: list[dict[str, object]] = []
+    for field_id in field_ids:
+        for from_year, to_year in zip(years, years[1:]):
+            from_crop = wide.loc[field_id, from_year]
+            to_crop = wide.loc[field_id, to_year]
+            from_crop = "Unknown" if pd.isna(from_crop) else str(from_crop)
+            to_crop = "Unknown" if pd.isna(to_crop) else str(to_crop)
+            from_group = (
+                "Corn"
+                if from_crop == "Corn"
+                else "Soybeans"
+                if from_crop == "Soybeans"
+                else "Other"
+            )
+            to_group = (
+                "Corn"
+                if to_crop == "Corn"
+                else "Soybeans"
+                if to_crop == "Soybeans"
+                else "Other"
+            )
+            rows.append(
+                {
+                    "field_id": field_id,
+                    "farm": farm,
+                    "state": state,
+                    "label": label,
+                    "from_year": int(from_year),
+                    "to_year": int(to_year),
+                    "from_crop": from_crop,
+                    "to_crop": to_crop,
+                    "from_group": from_group,
+                    "to_group": to_group,
+                    "same_crop": from_crop == to_crop,
+                    "same_group": from_group == to_group,
+                    "matrix_eligible": from_group != "Other" and to_group != "Other",
+                }
+            )
+    frame = pd.DataFrame(rows)
+    return frame.sort_values(["field_id", "from_year"]).reset_index(drop=True)
+
+
+def rotation_transition_summary(transitions: pd.DataFrame) -> pd.DataFrame:
+    """Summarise corn/soybean persistence by farm and starting crop."""
+    eligible = transitions[transitions["matrix_eligible"]].copy()
+    grouped = (
+        eligible.groupby(
+            ["farm", "state", "label", "from_group"], as_index=False
+        )
+        .agg(
+            transitions=("same_crop", "size"),
+            same_crop_transitions=("same_crop", "sum"),
+        )
+        .rename(columns={"from_group": "from_crop"})
+    )
+    grouped["same_crop_transitions"] = grouped["same_crop_transitions"].astype(int)
+    grouped["persistence_pct"] = (
+        grouped["same_crop_transitions"] / grouped["transitions"] * 100.0
+    )
+    return grouped.sort_values(["state", "from_crop"]).reset_index(drop=True)
+
+
+def monthly_cell_year_metrics(
+    weather: pd.DataFrame,
+    *,
+    farm: str,
+    state: str,
+    label: str,
+) -> pd.DataFrame:
+    """Aggregate daily weather to one row per POWER cell-year-month."""
+    frame = add_power_cells(weather)
+    frame = frame.drop_duplicates(["cell_lat", "cell_lon", "date"]).copy()
+    frame["year"] = frame["date"].dt.year
+    frame["month"] = frame["date"].dt.month
+    table = (
+        frame.groupby(["cell_lat", "cell_lon", "year", "month"], as_index=False)
+        .agg(
+            mean_t2m_c=("T2M", "mean"),
+            precip_mm=("PRECTOTCORR", "sum"),
+        )
+        .sort_values(["year", "month", "cell_lat", "cell_lon"])
+        .reset_index(drop=True)
+    )
+    table["farm"] = farm
+    table["state"] = state
+    table["label"] = label
+    table["cell_id"] = (
+        table["cell_lat"].map(lambda value: f"{value:.3f}")
+        + ","
+        + table["cell_lon"].map(lambda value: f"{value:.3f}")
+    )
+    return table[
+        [
+            "farm",
+            "state",
+            "label",
+            "cell_id",
+            "cell_lat",
+            "cell_lon",
+            "year",
+            "month",
+            "mean_t2m_c",
+            "precip_mm",
+        ]
+    ]
+
+
+def monthly_climatology(cell_month: pd.DataFrame) -> pd.DataFrame:
+    """Average monthly cell-year metrics to farm-month envelopes."""
+    grouped = (
+        cell_month.groupby(["farm", "state", "label", "month"], as_index=False)
+        .agg(
+            mean_t2m_c=("mean_t2m_c", "mean"),
+            min_t2m_c=("mean_t2m_c", "min"),
+            max_t2m_c=("mean_t2m_c", "max"),
+            mean_precip_mm=("precip_mm", "mean"),
+            min_precip_mm=("precip_mm", "min"),
+            max_precip_mm=("precip_mm", "max"),
+            n_cells=("cell_id", "nunique"),
+            n_years=("year", "nunique"),
+            n_cell_years=("cell_id", "size"),
+        )
+        .sort_values(["farm", "month"])
+        .reset_index(drop=True)
+    )
+    return grouped
+
+
+def eligible_quintile_table(
+    selection: dict,
+    *,
+    farm: str,
+    state: str,
+    label: str,
+) -> pd.DataFrame:
+    """Return the eligible CSB pool counts and area ranges by crop and quintile."""
+    diagnostics = selection.get("selection", {}).get("diagnostics", {})
+    counts = diagnostics.get("eligible_counts", {})
+    quintiles = diagnostics.get("quintiles", {})
+    rows: list[dict[str, object]] = []
+    for crop in ("Corn", "Soybeans"):
+        crop_rows = quintiles.get(crop, [])
+        total = int(counts.get(crop, 0))
+        if len(crop_rows) != 5:
+            raise ValueError(f"{farm} {crop}: expected 5 eligible quintiles")
+        if sum(int(row["count"]) for row in crop_rows) != total:
+            raise ValueError(f"{farm} {crop}: eligible counts do not sum to total")
+        for row in crop_rows:
+            rows.append(
+                {
+                    "farm": farm,
+                    "state": state,
+                    "label": label,
+                    "crop": crop,
+                    "quintile": int(row["quintile"]),
+                    "eligible_count": int(row["count"]),
+                    "eligible_share_pct": int(row["count"]) / total * 100.0,
+                    "eligible_total": total,
+                    "min_area_ha": float(row["min_area_ha"]),
+                    "max_area_ha": float(row["max_area_ha"]),
+                }
+            )
+    return pd.DataFrame(rows).sort_values(["crop", "quintile"]).reset_index(drop=True)
+
+
+def selected_field_table(
+    boundary: pd.DataFrame,
+    selection: dict,
+    *,
+    farm: str,
+    state: str,
+    label: str,
+) -> pd.DataFrame:
+    """Describe whether each sampled field came from the eligible pool."""
+    new_fields = {
+        str(row["field_id"]): row for row in selection.get("new_fields", [])
+    }
+    frame = boundary[["field_id", "crop", "area_ha_est"]].copy()
+    frame["field_id"] = frame["field_id"].astype(str)
+    frame["selection_origin"] = frame["field_id"].map(
+        lambda value: "new" if value in new_fields else "existing"
+    )
+    frame["assigned_quintile"] = frame["field_id"].map(
+        lambda value: int(new_fields[value]["quintile"])
+        if value in new_fields
+        else np.nan
+    )
+    frame["farm"] = farm
+    frame["state"] = state
+    frame["label"] = label
+    frame = frame.rename(columns={"area_ha_est": "area_ha"})
+    return frame.sort_values(["crop", "selection_origin", "area_ha"]).reset_index(
+        drop=True
+    )
+
+
+def crop_composition_table(
+    cdl: pd.DataFrame,
+    boundary: pd.DataFrame,
+    *,
+    farm: str,
+    state: str,
+    label: str,
+) -> pd.DataFrame:
+    """Convert CDL pixel shares to field-area shares for each farm-year class."""
+    frame = cdl.merge(
+        boundary[["field_id", "area_ha_est"]], on="field_id", how="left"
+    )
+    if frame["area_ha_est"].isna().any():
+        raise ValueError(f"{farm}: CDL contains field IDs absent from boundary")
+    frame["class_area_ha"] = (
+        frame["area_ha_est"].astype(float) * frame["pct"].astype(float) / 100.0
+    )
+    code_lookup = (
+        frame.drop_duplicates("crop_name")
+        .set_index("crop_name")["crop_code"]
+        .to_dict()
+    )
+    years = sorted(int(year) for year in frame["year"].unique())
+    total_field_area = float(boundary["area_ha_est"].sum())
+    classes = sorted(frame["crop_name"].astype(str).unique())
+    rows: list[dict[str, object]] = []
+    for year in years:
+        year_frame = frame[frame["year"] == year]
+        grouped = year_frame.groupby("crop_name", as_index=False)[
+            "class_area_ha"
+        ].sum()
+        area_by_class = dict(
+            zip(grouped["crop_name"].astype(str), grouped["class_area_ha"])
+        )
+        mapped_area = float(grouped["class_area_ha"].sum())
+        for crop in classes:
+            area = float(area_by_class.get(crop, 0.0))
+            rows.append(
+                {
+                    "farm": farm,
+                    "state": state,
+                    "label": label,
+                    "year": year,
+                    "crop_name": crop,
+                    "crop_code": int(code_lookup.get(crop, -1)),
+                    "area_ha": area,
+                    "share_of_field_area_pct": area / total_field_area * 100.0,
+                    "share_of_mapped_area_pct": (
+                        area / mapped_area * 100.0 if mapped_area > 0 else 0.0
+                    ),
+                    "is_minor_crop": crop not in {"Corn", "Soybeans"},
+                    "is_unmapped": False,
+                    "total_field_area_ha": total_field_area,
+                    "mapped_area_ha": mapped_area,
+                }
+            )
+        unmapped = max(total_field_area - mapped_area, 0.0)
+        rows.append(
+            {
+                "farm": farm,
+                "state": state,
+                "label": label,
+                "year": year,
+                "crop_name": "Unmapped / No Data",
+                "crop_code": -1,
+                "area_ha": unmapped,
+                "share_of_field_area_pct": unmapped / total_field_area * 100.0,
+                "share_of_mapped_area_pct": 0.0,
+                "is_minor_crop": False,
+                "is_unmapped": True,
+                "total_field_area_ha": total_field_area,
+                "mapped_area_ha": mapped_area,
+            }
+        )
+    return pd.DataFrame(rows).sort_values(["year", "is_unmapped", "crop_name"]).reset_index(
+        drop=True
+    )
+
+
+def crop_composition_summary(composition: pd.DataFrame) -> pd.DataFrame:
+    """Return corn, soybean, minor-crop and unmapped shares by farm-year."""
+    rows: list[dict[str, object]] = []
+    for keys, sub in composition.groupby(
+        ["farm", "state", "label", "year"], sort=True
+    ):
+        farm, state, label, year = keys
+        corn = float(
+            sub.loc[sub["crop_name"] == "Corn", "share_of_field_area_pct"].sum()
+        )
+        soy = float(
+            sub.loc[sub["crop_name"] == "Soybeans", "share_of_field_area_pct"].sum()
+        )
+        minor = float(
+            sub.loc[
+                sub["is_minor_crop"] & ~sub["is_unmapped"],
+                "share_of_field_area_pct",
+            ].sum()
+        )
+        unmapped = float(
+            sub.loc[sub["is_unmapped"], "share_of_field_area_pct"].sum()
+        )
+        rows.append(
+            {
+                "farm": farm,
+                "state": state,
+                "label": label,
+                "year": int(year),
+                "corn_share_pct": corn,
+                "soybean_share_pct": soy,
+                "minor_crop_share_pct": minor,
+                "unmapped_share_pct": unmapped,
+            }
+        )
+    return pd.DataFrame(rows).sort_values(["year", "farm"]).reset_index(drop=True)
+
+
+def growing_season_cell_summary(cell_year: pd.DataFrame) -> pd.DataFrame:
+    """Summarise each POWER cell's five growing seasons."""
+    grouped = (
+        cell_year.groupby(
+            ["farm", "state", "label", "cell_id", "cell_lat", "cell_lon"],
+            as_index=False,
+        )
+        .agg(
+            n_years=("year", "nunique"),
+            mean_apr_sep_precip_mm=("apr_sep_precip_mm", "mean"),
+            min_apr_sep_precip_mm=("apr_sep_precip_mm", "min"),
+            max_apr_sep_precip_mm=("apr_sep_precip_mm", "max"),
+            mean_gdd_base10_cap30=("gdd_base10_cap30", "mean"),
+            min_gdd_base10_cap30=("gdd_base10_cap30", "min"),
+            max_gdd_base10_cap30=("gdd_base10_cap30", "max"),
+        )
+        .sort_values(["farm", "cell_id"])
+        .reset_index(drop=True)
+    )
+    return grouped

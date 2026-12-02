@@ -14,7 +14,13 @@ import geopandas as gpd
 import numpy as np
 import pandas as pd
 
-from .derive import add_power_cells
+from .derive import (
+    add_power_cells,
+    crop_composition_summary,
+    crop_composition_table,
+    dominant_crop_table,
+    rotation_transition_table,
+)
 from .load import CountyData, FarmData, REQUIRED_BOUNDARY_PROPERTIES, WEATHER_VARS
 
 
@@ -108,6 +114,118 @@ def _cell_consistency(farm: FarmData) -> tuple[bool, str]:
     if problems:
         return False, "non-identical values: " + "; ".join(problems[:6])
     return True, "all fields within each POWER cell share identical daily values"
+
+
+def _area_consistency(farm: FarmData) -> tuple[bool, str]:
+    """CSB area attributes should match projected polygon area."""
+    projected = farm.boundary.to_crs(farm.utm_epsg)
+    geometry_ha = projected.geometry.area / 10_000.0
+    reported_ha = farm.boundary["area_ha_est"].astype(float)
+    if (reported_ha <= 0).any():
+        return False, "non-positive reported area"
+    relative = ((geometry_ha - reported_ha).abs() / reported_ha).max()
+    return relative < 0.01, f"max_relative_delta={relative:.6f}"
+
+
+def _selection_consistency(farm: FarmData) -> tuple[bool, str]:
+    """The existing CSB expansion manifest must explain the selected fields."""
+    selection = farm.selection or {}
+    diagnostics = selection.get("selection", {}).get("diagnostics", {})
+    counts = diagnostics.get("eligible_counts", {})
+    quintiles = diagnostics.get("quintiles", {})
+    problems: list[str] = []
+    ranges: dict[str, list[tuple[float, float]]] = {}
+    for crop in ("Corn", "Soybeans"):
+        rows = quintiles.get(crop, [])
+        total = int(counts.get(crop, 0))
+        if len(rows) != 5:
+            problems.append(f"{crop} quintiles={len(rows)}")
+            continue
+        if total <= 0 or sum(int(row["count"]) for row in rows) != total:
+            problems.append(f"{crop} eligible counts do not sum")
+        spans = [
+            (float(row["min_area_ha"]), float(row["max_area_ha"]))
+            for row in rows
+        ]
+        if any(low > high for low, high in spans):
+            problems.append(f"{crop} inverted range")
+        if any(
+            spans[index][0] < spans[index - 1][1] - 1e-9
+            for index in range(1, len(spans))
+        ):
+            problems.append(f"{crop} overlapping ranges")
+        ranges[crop] = spans
+
+    boundary = farm.boundary.set_index("field_id")
+    new_fields = selection.get("new_fields", [])
+    if not new_fields:
+        problems.append("no new fields")
+    for row in new_fields:
+        field_id = str(row["field_id"])
+        if field_id not in boundary.index:
+            problems.append(f"{field_id} absent from boundary")
+            continue
+        area = float(boundary.loc[field_id, "area_ha_est"])
+        crop = str(boundary.loc[field_id, "crop"])
+        if crop != str(row["crop"]):
+            problems.append(f"{field_id} crop mismatch")
+        quintile = int(row["quintile"])
+        if crop not in ranges or not 1 <= quintile <= len(ranges[crop]):
+            problems.append(f"{field_id} bad quintile")
+            continue
+        low, high = ranges[crop][quintile - 1]
+        if not (low - 1e-9 <= area <= high + 1e-9):
+            problems.append(f"{field_id} area outside quintile")
+    detail = (
+        f"eligible={counts} new={len(new_fields)} "
+        f"problems={problems or 'none'}"
+    )
+    return not problems, detail
+
+
+def _composition_consistency(farm: FarmData) -> tuple[bool, str]:
+    """Area-weighted farm-year composition should close to 100%."""
+    composition = crop_composition_table(
+        farm.cdl,
+        farm.boundary,
+        farm=farm.key,
+        state=farm.state,
+        label=farm.label,
+    )
+    summary = crop_composition_summary(composition)
+    parts = summary[
+        [
+            "corn_share_pct",
+            "soybean_share_pct",
+            "minor_crop_share_pct",
+            "unmapped_share_pct",
+        ]
+    ].sum(axis=1)
+    worst = float((parts - 100.0).abs().max())
+    total_field_area = float(composition["total_field_area_ha"].iloc[0])
+    boundary_area = float(farm.boundary["area_ha_est"].sum())
+    area_delta = abs(total_field_area - boundary_area)
+    return (
+        worst < 0.01 and area_delta < 1e-6,
+        f"max_share_delta={worst:.6f} area_delta_ha={area_delta:.6f}",
+    )
+
+
+def _weather_ranges(farm: FarmData) -> tuple[bool, str]:
+    """Check physically plausible daily ranges and ordering."""
+    frame = farm.weather
+    problems: list[str] = []
+    if (frame["PRECTOTCORR"] < 0).any():
+        problems.append("negative precipitation")
+    if not frame["RH2M"].between(0.0, 100.0).all():
+        problems.append("relative humidity outside 0-100")
+    if (frame["WS10M"] < 0).any():
+        problems.append("negative wind speed")
+    if not frame["T2M"].between(-60.0, 60.0).all():
+        problems.append("T2M outside -60..60")
+    if not (frame["T2M_MAX"] >= frame["T2M_MIN"]).all():
+        problems.append("T2M_MAX below T2M_MIN")
+    return not problems, ", ".join(problems) if problems else "ranges plausible"
 
 
 def validate_dataset(
@@ -241,6 +359,22 @@ def validate_dataset(
             set(farm.boundary["source"].astype(str)) == {"usda_csb_fiboa"},
             f"source={sorted(farm.boundary['source'].astype(str).unique())}",
         )
+        area_ok, area_detail = _area_consistency(farm)
+        _add(
+            checks,
+            f"field_area_{key}",
+            f"{prefix} reported field areas match projected geometry",
+            area_ok,
+            area_detail,
+        )
+        selection_ok, selection_detail = _selection_consistency(farm)
+        _add(
+            checks,
+            f"csb_selection_{key}",
+            f"{prefix} CSB selection diagnostics explain the sampled fields",
+            selection_ok,
+            selection_detail,
+        )
 
         if counties is not None:
             match = counties.frame[
@@ -326,6 +460,33 @@ def validate_dataset(
             not any(year >= 2024 for year in observed_years),
             f"years={observed_years}",
         )
+        dominant = dominant_crop_table(farm.cdl)
+        transitions = rotation_transition_table(
+            dominant,
+            farm.field_ids,
+            expected_years,
+            farm=key,
+            state=farm.state,
+            label=farm.label,
+        )
+        expected_transitions = expected_fields * (len(expected_years) - 1)
+        _add(
+            checks,
+            f"rotation_transitions_{key}",
+            f"{prefix} every field has one transition per consecutive CDL year",
+            len(transitions) == expected_transitions
+            and not (transitions["from_crop"] == "Unknown").any()
+            and not (transitions["to_crop"] == "Unknown").any(),
+            f"transitions={len(transitions)} expected={expected_transitions}",
+        )
+        composition_ok, composition_detail = _composition_consistency(farm)
+        _add(
+            checks,
+            f"composition_totals_{key}",
+            f"{prefix} farm-year crop composition closes to 100%",
+            composition_ok,
+            composition_detail,
+        )
 
         # ------------------------------------------------------------ weather
         _add(
@@ -390,6 +551,14 @@ def validate_dataset(
             consistent,
             detail,
         )
+        ranges_ok, ranges_detail = _weather_ranges(farm)
+        _add(
+            checks,
+            f"weather_ranges_{key}",
+            f"{prefix} daily weather values are physically plausible",
+            ranges_ok,
+            ranges_detail,
+        )
 
         # -------------------------------------------------------- POWER cells
         frame = add_power_cells(farm.weather)
@@ -411,6 +580,38 @@ def validate_dataset(
             f"{prefix} POWER grid grouping is resolved",
             1 <= len(cell_rows) <= expected_fields,
             f"distinct_cells={len(cell_rows)} fields_per_cell={[r['field_count'] for r in cell_rows]}",
+        )
+        expected_cells = int(expected.get("power_cells_per_farm", {}).get(key, 0))
+        _add(
+            checks,
+            f"power_cell_count_{key}",
+            f"{prefix} POWER cell count matches the profile",
+            expected_cells > 0 and len(cell_rows) == expected_cells,
+            f"observed={len(cell_rows)} expected={expected_cells}",
+        )
+        dedup = frame.drop_duplicates(["cell_lat", "cell_lon", "date"]).copy()
+        dedup["year"] = dedup["date"].dt.year
+        dedup["month"] = dedup["date"].dt.month
+        n_cells = len(cell_rows)
+        n_years = int(dedup["year"].nunique())
+        month_rows = int(
+            dedup.groupby(["cell_lat", "cell_lon", "year", "month"]).ngroups
+        )
+        cell_years = int(dedup.groupby(["cell_lat", "cell_lon", "year"]).ngroups)
+        expected_weather_years = len(
+            range(weather_start.year, weather_end.year + 1)
+        )
+        expected_month_rows = n_cells * n_years * 12
+        expected_cell_years = n_cells * n_years
+        _add(
+            checks,
+            f"weather_aggregation_{key}",
+            f"{prefix} monthly and cell-year aggregation counts are complete",
+            n_years == expected_weather_years
+            and month_rows == expected_month_rows
+            and cell_years == expected_cell_years,
+            f"years={n_years} month_rows={month_rows} expected={expected_month_rows} "
+            f"cell_years={cell_years} expected={expected_cell_years}",
         )
 
     # ------------------------------------------------------------- soil guard

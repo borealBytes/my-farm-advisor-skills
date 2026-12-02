@@ -5,7 +5,7 @@ description: >
   field boundaries, CDL crop history, and NASA POWER weather. Produces static
   boundary maps, crop-sequence heatmaps, and farm-year climate-space figures with
   supporting CSV tables.
-version: 0.1.0
+version: 0.2.0
 author: Boreal Bytes
 tags: [eda, fields, boundaries, cdl, weather, comparison, maps]
 ---
@@ -29,12 +29,13 @@ paths and years do not live in the plotting code.
 
 | Phase | Scope | Status |
 |---|---|---|
-| Phase 1 | Shared contract/load/derive layer, A2, B1, C3 | Implemented |
-| Phase 2 | A1, A3, B2, B3, C1, C2 | Planned, not implemented |
+| Phase 1 | Shared contract/load/derive layer, A2, B1, C3 | Implemented and reviewed |
+| Phase 2 | A1, A3, B2, B3, C1, C2 | Implemented |
 
-Phase 1 is intentionally small: one map, one crop-history heatmap, and one
-farm-year climate comparison. Review it before the remaining six figures are
-added.
+All nine figures share the same contract, loaders, style, manifest, and CSV
+conventions. Phase 2 adds sample coverage, composition, rotation-transition,
+climatology, and distribution views without changing the Phase 1 figure layout
+or the weather-unit rule (POWER cell, not field).
 
 ## When to use
 
@@ -63,12 +64,20 @@ The run fails fast if any check fails.
 | County outlines | Local `shared/geoadmin/l2_counties/counties_usa.parquet` or `.geojson`, Census TIGER 2025, one valid outline per farm county |
 | CDL | `<prefix>_cdl_2019_2023_full_composition.csv`, years 2019-2023, all 10 fields each year, `crop_source=cdl` |
 | Weather | `fields/*/weather/daily_weather.csv`, 1,826 rows per field, 2021-01-01 to 2025-12-31, seven variables, no nulls or duplicates |
+| CSB selection diagnostics | `manifests/csb_farm_expansion.json`, read only for eligible-pool counts and size-quintile range metadata |
 | Soil | Not read |
 
 County outlines are an optional profile layer. Assignment 2 declares it and reads
 the existing local geoadmin payload; the module never downloads it. The contract
 checks the source, 2025 vintage, CRS, geometry validity, county name, and that all
 field representative points fall inside the matching county.
+
+The CSB selection manifest is used only for A3 coverage metadata: eligible counts
+by crop and the min/max area of each size quintile. The module does not read
+individual eligible geometries and does not rebuild the eligible pool. The
+contract verifies that eligible counts sum to their crop total, ranges are ordered
+and non-overlapping, and every sampled field's area falls inside its recorded
+quintile.
 
 ### Independent units
 
@@ -78,6 +87,7 @@ field representative points fall inside the matching county.
 | CDL | field-year | 150 |
 | CDL transitions | field transition | 120 |
 | Weather | NASA POWER grid cell | 5 (IL 1, IA 2, NE 2) |
+| Monthly cell-year | cell-year-month | 300 |
 | Farm-year climate | farm-year | 15 |
 
 Weather is not replicated per field. The module groups cells by
@@ -87,13 +97,25 @@ cell-year or farm-year aggregates, never 30 independent field series.
 
 ## Figure catalog
 
-### Implemented in Phase 1
-
 | ID | Output | Question | Comparison level |
 |---|---|---|---|
+| A1 | `figures/a1_field_size_distribution.png` + `tables/a1_field_size_distribution.csv` | How balanced is the sample by size, crop, and farm? | Across fields within a farm; across farms |
 | A2 | `figures/a2_boundary_maps.png` + `tables/a2_field_boundaries.csv` | Where are the fields, how are they clustered or spread, and does layout differ by farm? | Across fields within a farm; across farms |
+| A3 | `figures/a3_sample_coverage.png` + `tables/a3_eligible_quintiles.csv` + `tables/a3_selected_fields.csv` | How completely does the 10-field selection cover the eligible CSB size strata? | Selected vs eligible pool by farm and crop |
 | B1 | `figures/b1_crop_sequence.png` + `tables/b1_dominant_crop.csv` + `tables/b1_rotation_summary.csv` | What crop did each field grow each year, and which fields are continuous corn vs rotated? | Within-field temporal; across fields; across farms |
+| B2 | `figures/b2_crop_composition.png` + `tables/b2_crop_composition.csv` + `tables/b2_crop_composition_summary.csv` | What is the crop mix and minor-class share each year? | Farm-year; across farms |
+| B3 | `figures/b3_rotation_transitions.png` + `tables/b3_rotation_transitions.csv` + `tables/b3_rotation_summary.csv` | How persistent are corn and soybeans across farms? | Field transition; across farms |
+| C1 | `figures/c1_seasonal_climatology.png` + `tables/c1_seasonal_climatology.csv` | What are the seasonal temperature and precipitation envelopes? | Farm-month; five-year temporal |
+| C2 | `figures/c2_growing_season_distributions.png` + `tables/c2_growing_season_cells.csv` + `tables/c2_growing_season_summary.csv` | How variable are seasons, and do grid cells separate? | POWER cell-year; across farms |
 | C3 | `figures/c3_climate_space.png` + `tables/c3_climate_space.csv` | Do the farms occupy distinct precipitation/GDD envelopes, and which years were hot or dry? | Across farms; five-year temporal |
+
+**A1 — field-size distribution.** Purpose: show whether the 10-field sample is
+balanced by size, crop, and farm and how much of each farm's selected area sits in
+a few large fields. The figure draws one sorted bar panel per farm, colours bars
+by boundary crop, marks the within-farm median, and labels each bar with area in
+hectares. The CSV adds within-farm rank, share of farm area, cumulative area share,
+and each field's ratio to its farm median. This is a description of the selected
+fields, not a county size distribution.
 
 **A2** draws one projected panel per farm, overlays the locally cached county
 boundary, colours fields by boundary crop, places field IDs around their polygons
@@ -105,6 +127,16 @@ CDL 2023: the displayed value comes from the CSB boundary label, which matches t
 CDL 2023 dominant class on all 30 fields. The 2024 CSB ingest year is not an
 observation year.
 
+**A3 — selected vs eligible sample coverage.** Purpose: document how the sampled
+fields cover the existing eligible CSB pool by crop and size quintile, without
+claiming statistical representativeness. The figure shows each eligible quintile's
+area range as a horizontal band, the number of eligible fields, and each selected
+field as a filled marker (new field drawn from the pool) or an open marker
+(pre-existing field retained outside the pool). One CSV records the eligible counts
+and area ranges; the other records each selected field's crop, area, origin, and
+assigned quintile. The equal-width quintiles are a design stratum, not population
+quantiles.
+
 **B1** draws a fields-by-year categorical heatmap per farm with the existing crop
 colour scheme. Rows are sorted into four pattern groups: CC (continuous corn),
 CS-ALT (strict annual corn–soybean alternation), CS-MIX (both crops present but at
@@ -113,6 +145,37 @@ separates strict alternation from other corn–soybean sequences. Cells show the
 highest-share CDL class for that field-year. The long table has 150 field-year
 rows; the summary table has 30 field rows and includes `sequence_pattern` and
 `strict_alternation`.
+
+**B2 — farm-year crop composition.** Purpose: show how the area-weighted crop mix
+changes across 2019–2023 and how much area is in minor classes or unmapped. The
+top row stacks Corn, Soybeans, minor CDL classes, and Unmapped / No Data to 100% of
+selected-field area for each farm-year. The lower panels isolate minor-class share
+and unmapped share so small values remain visible. Class area is field area times
+the CDL pixel share; the long CSV keeps every farm-year-class row and the summary
+CSV gives the four headline shares per farm-year.
+
+**B3 — rotation transition comparison.** Purpose: compare same-crop persistence
+and corn–soybean switching across farms using observed consecutive-year dominant
+crops. The figure shows a row-normalised 2×2 transition matrix per farm plus a bar
+panel of same-crop persistence for Corn and Soybeans. Each field contributes four
+transitions (2019→2020 through 2022→2023, 120 total). The heatmaps use only
+transitions where both years are Corn or Soybeans; other and fallow transitions
+remain in the long CSV. Persistence is a descriptive share, not a probability
+model.
+
+**C1 — seasonal climatology.** Purpose: show the within-year temperature and
+precipitation envelope for each farm and separate the growing season from the rest
+of the year. The figure plots monthly mean temperature and monthly precipitation
+as farm means across POWER cell-years, with observed min–max bands. The CSV records
+farm-month means, minima, maxima, cell counts, year counts, and cell-year counts.
+Bands are observed ranges, not confidence intervals.
+
+**C2 — growing-season distributions.** Purpose: show season-to-season variability
+in April–September precipitation and growing-season GDD and whether the POWER cells
+within a farm separate. Each point is a cell-year; a horizontal bar marks the mean
+of the cell's five years; a diamond marks the farm mean across its cells. The CSV
+keeps cell-year metrics and per-cell summaries. Points within a cell are years, not
+independent field replicates, so no distributional test is applied.
 
 **C3** plots 15 farm-year points (filled, with a two-digit year inside each marker)
 over 25 cell-year points (open) in April–September precipitation and
@@ -125,17 +188,6 @@ GDD is defined on the figure and in the table notes:
 
 `GDD = sum over 1 Apr-30 Sep of max(((T2M_MAX + T2M_MIN) / 2) clipped to [10, 30] C - 10, 0)`
 
-### Planned for Phase 2
-
-| ID | Output | Question |
-|---|---|---|
-| A1 | Field-size distribution | How balanced is the sample by size, crop, and farm? |
-| A3 | Selected vs eligible sample coverage | Is the 10-field selection representative of the eligible CSB pool? |
-| B2 | Farm-year crop composition | What is the crop mix and minor-class share each year? |
-| B3 | Rotation transition comparison | How persistent are corn and soybeans across farms? |
-| C1 | Seasonal climatology | What are the seasonal temperature and precipitation envelopes? |
-| C2 | Growing-season distributions | How variable are seasons, and do grid cells separate? |
-
 ## Outputs
 
 Default output root:
@@ -145,13 +197,29 @@ Default output root:
 ```text
 assignment2/
 ├── figures/
+│   ├── a1_field_size_distribution.png
 │   ├── a2_boundary_maps.png
+│   ├── a3_sample_coverage.png
 │   ├── b1_crop_sequence.png
+│   ├── b2_crop_composition.png
+│   ├── b3_rotation_transitions.png
+│   ├── c1_seasonal_climatology.png
+│   ├── c2_growing_season_distributions.png
 │   └── c3_climate_space.png
 ├── tables/
+│   ├── a1_field_size_distribution.csv
 │   ├── a2_field_boundaries.csv
+│   ├── a3_eligible_quintiles.csv
+│   ├── a3_selected_fields.csv
 │   ├── b1_dominant_crop.csv
 │   ├── b1_rotation_summary.csv
+│   ├── b2_crop_composition.csv
+│   ├── b2_crop_composition_summary.csv
+│   ├── b3_rotation_transitions.csv
+│   ├── b3_rotation_summary.csv
+│   ├── c1_seasonal_climatology.csv
+│   ├── c2_growing_season_cells.csv
+│   ├── c2_growing_season_summary.csv
 │   └── c3_climate_space.csv
 └── run_manifest.json
 ```
@@ -174,7 +242,7 @@ python my-farm-advisor/eda/eda-field-comparison/scripts/run_field_eda.py --profi
 
 Useful options:
 
-- `--figures a2,b1,c3` renders a subset.
+- `--figures a1,a3,b2,b3,c1,c2` renders a subset; the default renders all nine.
 - `--out /path` overrides the runtime output directory.
 - `--data-root /path` overrides `DATA_PIPELINE_DATA_ROOT`.
 - `--profile /path/to/profile.json` runs another farm profile.
@@ -191,9 +259,11 @@ Run from the repository root:
 ```
 
 The CLI also runs the dataset contract before plotting. Every check is printed
-with `PASS` or `FAIL`; the run stops if any check fails. A successful Phase 1 run
-prints 72 checks for the Assignment 2 profile, the POWER-cell counts, and the
-artifact paths.
+with `PASS` or `FAIL`; the run stops if any check fails. A successful Phase 2 run
+prints 93 checks for the Assignment 2 profile, the POWER-cell counts, and the
+artifact paths. The Phase 2 checks add field-area geometry agreement, CSB
+selection consistency, crop-composition closure, transition counts, physical
+weather ranges, exact POWER-cell counts, and monthly/cell-year aggregation counts.
 
 ## Interpretive limits
 
@@ -206,15 +276,27 @@ artifact paths.
 4. Weather replication is 5 POWER cells, not 30 fields. IL is a single cell.
 5. CDL is 2019-2023. Nebraska has no 2024/2025 raster; no farm has tabular CDL
    beyond 2023.
-6. Weather is 2021-2025, so the joint crop-weather window is 2021-2023. Phase 1
-   does not fit a joint crop-weather model.
+6. Weather is 2021-2025, so the joint crop-weather window is 2021-2023. The
+   module does not fit a joint crop-weather model.
 7. CDL has 0-5.7% unmapped/No Data pixels and edge/minor classes. It is not
-   ground truth.
+   ground truth. Minor-class share includes edge and rotation crops and is not a
+   management or conservation measure.
 8. The boundary crop label matches the 2023 CDL dominant class but is not a 2024
    observation.
-9. No yield, management, input, or soil data exist. No performance or soil claim
-   is supported.
-10. Rotation outlook fields in the source tables are heuristics and are not
+9. The eligible-pool counts and quintile ranges in A3 come from the existing CSB
+   expansion manifest. They describe that pool only; the 30 selected fields are a
+   purposive, size-stratified design, not a random sample, so A3 makes no
+   representativeness or coverage-probability claim.
+10. B3 persistence is the descriptive share of observed consecutive-year
+    transitions that keep the same dominant crop. With four transitions per field
+    and ten fields per farm it is not a rotation probability, Markov estimate, or
+    hypothesis test.
+11. C1 and C2 use POWER cell-year aggregates. Observed min–max bands and cell
+    spreads are not confidence intervals, and five years are too few for
+    distributional or trend inference.
+12. No yield, management, input, or soil data exist. No performance or soil claim
+    is supported.
+13. Rotation outlook fields in the source tables are heuristics and are not
     plotted.
 
 ## Out of scope
@@ -226,18 +308,30 @@ artifact paths.
 - Field-level weather inference that treats fields as independent replicates.
 - Any write to the runtime grower/farm source tree.
 
-## Review checklist for Phase 1
+## Review checklist for Phase 2
 
 - Figures render at 300 dpi and are readable without zooming.
+- A1 bars are sorted within each farm, the median line is visible, and bar labels
+  do not collide with the legend or x-axis title.
 - A2 labels do not collide, every field is visible, and the county outline is
   drawn from the local TIGER 2025 layer at true scale.
 - A2 states the CDL 2023 crop-class reference and distinguishes it from the 2024
   CSB ingest label.
+- A3 distinguishes eligible quintile ranges, new fields drawn from the pool, and
+  pre-existing fields; it does not imply random sampling or population inference.
 - B1 row order matches the four pattern groups and the key distinguishes CS-ALT
   from CS-MIX.
+- B2 stacks close to 100% for every farm-year, labels the major Corn/Soy shares,
+  and keeps the minor-class and unmapped panels legible.
+- B3 heatmaps are row-normalised, the 120-transition accounting is stated, and the
+  persistence bars match the matrix diagonal counts.
+- C1 shows farm mean lines, observed min–max bands, the Apr–Sep shaded window, and
+  the cell-year sample sizes.
+- C2 shows cell-year points, cell means, and farm means; IL has one cell and IA/NE
+  have two.
 - C3 makes the five POWER cells, the filled/open marker meanings, and the
   equal-weight farm-year averaging visible, with no data hidden by annotations.
-- CSV tables match the figure counts (30 fields, 150 field-years, 25 cell-years,
-  15 farm-years).
+- CSV tables match the figure counts (30 fields, 150 field-years, 120 transitions,
+  300 monthly cell-year rows, 25 cell-years, 15 farm-years).
 - `run_manifest.json` lists all checks as passed and records the five cells.
 - No file under `growers/` changed.

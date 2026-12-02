@@ -601,3 +601,171 @@ def growing_season_cell_summary(cell_year: pd.DataFrame) -> pd.DataFrame:
         .reset_index(drop=True)
     )
     return grouped
+
+
+def boundary_geometry_table(
+    boundary,
+    *,
+    farm_key: str,
+    farm_name: str,
+    grower: str,
+    state: str,
+    label: str,
+    utm_epsg: int,
+) -> pd.DataFrame:
+    """Return projected field-shape metrics for one farm.
+
+    Area and perimeter are computed from each field polygon after projecting to
+    the farm's local UTM zone.  Polsby-Popper compactness is ``4*pi*A/P**2``:
+    a circle is 1.0 and a square is about 0.785.  These are descriptive shape
+    metrics for the selected fields, not a statewide shape sample.
+    """
+    projected = boundary.to_crs(utm_epsg)
+    rows: list[dict[str, object]] = []
+    for _, row in projected.iterrows():
+        geometry = row.geometry
+        area_m2 = float(geometry.area)
+        perimeter_m = float(geometry.length)
+        min_x, min_y, max_x, max_y = geometry.bounds
+        width_m = float(max_x - min_x)
+        height_m = float(max_y - min_y)
+        short_side = min(width_m, height_m)
+        area_ha_est = float(row["area_ha_est"])
+        area_ha_geom = area_m2 / 10_000.0
+        rows.append(
+            {
+                "field_id": str(row["field_id"]),
+                "farm_key": farm_key,
+                "farm": farm_name,
+                "grower": grower,
+                "state": state,
+                "label": label,
+                "crop": str(row["crop"]),
+                "utm_epsg": int(utm_epsg),
+                "area_ha_est": area_ha_est,
+                "area_acres": float(row["area_acres"]),
+                "area_ha_geom": area_ha_geom,
+                "area_acres_geom": area_m2 / 4046.8564224,
+                "area_agreement_pct": (
+                    (area_ha_geom - area_ha_est) / area_ha_est * 100.0
+                    if area_ha_est > 0
+                    else float("nan")
+                ),
+                "perimeter_m": perimeter_m,
+                "compactness_polsby_popper": (
+                    4.0 * np.pi * area_m2 / (perimeter_m**2)
+                    if perimeter_m > 0
+                    else float("nan")
+                ),
+                "equivalent_diameter_m": (
+                    2.0 * np.sqrt(area_m2 / np.pi) if area_m2 > 0 else float("nan")
+                ),
+                "bbox_width_m": width_m,
+                "bbox_height_m": height_m,
+                "bbox_aspect_ratio": (
+                    max(width_m, height_m) / short_side
+                    if short_side > 0
+                    else float("nan")
+                ),
+            }
+        )
+    frame = pd.DataFrame(rows)
+    return frame.sort_values(["state", "field_id"]).reset_index(drop=True)
+
+
+def _geometry_summary_row(
+    group: pd.DataFrame,
+    *,
+    farm_key: str,
+    farm_name: str,
+    grower: str,
+    state: str,
+    label: str,
+    utm_epsg,
+) -> dict[str, object]:
+    areas = group["area_ha_geom"]
+    compactness = group["compactness_polsby_popper"]
+    rho, n = safe_spearman(areas, compactness)
+    corn = group[group["crop"] == "Corn"]
+    soy = group[group["crop"] == "Soybeans"]
+    return {
+        "farm_key": farm_key,
+        "farm": farm_name,
+        "grower": grower,
+        "state": state,
+        "label": label,
+        "utm_epsg": "" if utm_epsg is None else int(utm_epsg),
+        "fields": int(len(group)),
+        "area_ha_total": float(areas.sum()),
+        "area_ha_median": float(areas.median()),
+        "area_ha_min": float(areas.min()),
+        "area_ha_max": float(areas.max()),
+        "perimeter_m_median": float(group["perimeter_m"].median()),
+        "perimeter_m_min": float(group["perimeter_m"].min()),
+        "perimeter_m_max": float(group["perimeter_m"].max()),
+        "compactness_median": float(compactness.median()),
+        "compactness_q1": float(compactness.quantile(0.25)),
+        "compactness_q3": float(compactness.quantile(0.75)),
+        "compactness_min": float(compactness.min()),
+        "compactness_max": float(compactness.max()),
+        "bbox_aspect_median": float(group["bbox_aspect_ratio"].median()),
+        "corn_area_ha_median": (
+            float(corn["area_ha_geom"].median()) if not corn.empty else float("nan")
+        ),
+        "soybean_area_ha_median": (
+            float(soy["area_ha_geom"].median()) if not soy.empty else float("nan")
+        ),
+        "corn_compactness_median": (
+            float(corn["compactness_polsby_popper"].median())
+            if not corn.empty
+            else float("nan")
+        ),
+        "soybean_compactness_median": (
+            float(soy["compactness_polsby_popper"].median())
+            if not soy.empty
+            else float("nan")
+        ),
+        "spearman_area_compactness": rho,
+        "spearman_n": int(n),
+    }
+
+
+def boundary_geometry_summary(
+    field_table: pd.DataFrame,
+    *,
+    farm_specs: list[dict[str, object]],
+) -> pd.DataFrame:
+    """Return per-farm and pooled descriptive geometry summaries.
+
+    ``farm_specs`` preserves the profile's farm order so the summary does not
+    depend on lexicographic sorting.  A final ``ALL`` row pools the 30 selected
+    fields for a descriptive overall correlation; it is not a population row.
+    """
+    rows: list[dict[str, object]] = []
+    for spec in farm_specs:
+        group = field_table[field_table["farm_key"] == str(spec["key"])]
+        if group.empty:
+            continue
+        rows.append(
+            _geometry_summary_row(
+                group,
+                farm_key=str(spec["key"]),
+                farm_name=str(spec["farm"]),
+                grower=str(spec["grower"]),
+                state=str(spec["state"]),
+                label=str(spec["label"]),
+                utm_epsg=spec["utm_epsg"],
+            )
+        )
+    rows.append(
+        _geometry_summary_row(
+            field_table,
+            farm_key="ALL",
+            farm_name="All selected fields",
+            grower="",
+            state="ALL",
+            label="All selected fields",
+            utm_epsg=None,
+        )
+    )
+    return pd.DataFrame(rows)

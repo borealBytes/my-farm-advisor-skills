@@ -1,7 +1,8 @@
 # Examples and review guide
 
-This folder contains no generated data. Phase 2 figures and tables, and the
-Phase 3 synthesis, are written to the runtime directory so they stay outside Git.
+This folder contains no generated data. Phase 2 figures and tables, the A4
+geometry addendum, and the Phase 3 synthesis are written to the runtime directory
+so they stay outside Git.
 
 ## Prerequisites
 
@@ -14,7 +15,7 @@ Phase 3 synthesis, are written to the runtime directory so they stay outside Git
 - The runtime virtual environment is available at
   `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python`.
 
-## Run Phase 2
+## Run the EDA
 
 From the repository root:
 
@@ -33,13 +34,16 @@ Render one figure at a time while reviewing:
   --figures a3
 ```
 
-The default run renders all nine figures. Use a comma-separated subset such as
-`--figures a1,a3,b2,b3,c1,c2` to regenerate only the Phase 2 additions.
+The default run renders all ten figures. Use a comma-separated subset such as
+`--figures a1,a3,a4,b2,b3,c1,c2` to regenerate only selected additions. When
+rendering a subset over an existing catalog, add `--manifest-mode merge` so the
+manifest keeps the artifact entries that were not re-rendered.
 
 ## Build Phase 3 synthesis
 
-Phase 3 reads only the approved Phase 2 CSVs and `run_manifest.json`. It never
-re-renders a figure and never re-reads raw grower data for new analysis.
+Phase 3 reads only the approved Phase 2 CSVs, the A4 geometry addendum CSVs, and
+`run_manifest.json`. It never re-renders a figure and never re-reads raw grower
+data for new analysis.
 
 ```bash
 "${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python" \
@@ -52,8 +56,8 @@ re-renders a figure and never re-reads raw grower data for new analysis.
 ```
 
 The builder refuses to run if any approved figure or table hash differs from the
-frozen Phase 2 snapshot. The verifier is read-only and exits non-zero on any
-mismatch.
+frozen approved-output snapshot (Phase 2 plus A4). The verifier is read-only and
+exits non-zero on any mismatch.
 
 ## Expected outputs
 
@@ -68,6 +72,9 @@ Under `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/field-comparison/assignment2
 | `figures/a3_sample_coverage.png` | Six panels (3 farms × 2 crops) with eligible quintile ranges, sampled fields, and pre-existing fields |
 | `tables/a3_eligible_quintiles.csv` | 30 rows (3 farms × 2 crops × 5 quintiles) with eligible count, share, and min/max area |
 | `tables/a3_selected_fields.csv` | 30 rows with crop, area, selection origin, and assigned quintile |
+| `figures/a4_boundary_geometry.png` | Area-vs-compactness scatter with per-farm and pooled descriptive Spearman values, plus compactness distributions by farm |
+| `tables/a4_boundary_geometry.csv` | 30 rows with projected area, perimeter, compactness, equivalent diameter, bounding-box dimensions, and area agreement |
+| `tables/a4_boundary_geometry_summary.csv` | 3 farm rows plus an ALL row with medians, ranges, crop-specific medians, and descriptive area–compactness Spearman values |
 | `figures/b1_crop_sequence.png` | Three fields-by-year heatmaps, 2019-2023, sorted into CC / CS-ALT / CS-MIX / MX groups |
 | `tables/b1_dominant_crop.csv` | 150 rows, one per field-year, with dominant class, share, and sequence pattern |
 | `tables/b1_rotation_summary.csv` | 30 rows, one per field, with sequence, rotation class, pattern, strict-alternation flag, diversity, corn/soy year counts |
@@ -85,7 +92,7 @@ Under `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/field-comparison/assignment2
 | `figures/c3_climate_space.png` | 15 filled farm-year markers with 2-digit years over 25 open cell-year markers, light convex hulls, descriptive Spearman annotation |
 | `tables/c3_climate_space.csv` | 25 cell-year rows plus 15 farm-year rows, with precipitation, temperature, GDD, and cell counts |
 | `run_manifest.json` | Profile, input paths, row counts, validation checks, POWER cells, county layer, and caveats (the profile limitations) |
-| `synthesis/key_findings.md` | Eight plain-language findings with observation level, agricultural context, figure reference, and traceability |
+| `synthesis/key_findings.md` | Nine plain-language findings with observation level, agricultural context, figure reference, and traceability |
 | `synthesis/key_metrics.csv` | Long-format ledger of every number in the findings, with source table and source columns |
 | `synthesis/figure_index.csv` | One row per figure with question, observation level, key takeaway, limitation, and paths |
 | `synthesis/validation_summary.json` | Frozen Phase 2 commit, contract result, counts, source/figure/table hashes, and environment |
@@ -98,44 +105,51 @@ Under `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/field-comparison/assignment2
 2. Open A2 and check that all 10 fields are visible in each panel, labels are
    readable without covering polygons, the county outline is plausible, and the
    scale bar is plausible for the panel width.
-3. Open A3 and confirm eligible quintile bands, filled new-field markers, and open
+3. Open A4 and confirm the area-vs-compactness panel shows per-farm and pooled
+   descriptive Spearman values, Corn and Soybeans use distinct markers, and the
+   compactness panel shows farm medians and n = 10 per farm. Confirm the footer
+   states the UTM zones and the selected-field limit.
+4. Open A3 and confirm eligible quintile bands, filled new-field markers, and open
    pre-existing markers are distinct. The figure should describe coverage of the
    existing pool, not claim a random sample.
-4. Open B1 and check that CC / CS-ALT / CS-MIX / MX row groups match the fields.
+5. Open B1 and check that CC / CS-ALT / CS-MIX / MX row groups match the fields.
    Confirm the key explains both the colour classes and the four patterns.
-5. Open B2 and confirm each stacked bar closes to 100%, major Corn/Soy labels are
+6. Open B2 and confirm each stacked bar closes to 100%, major Corn/Soy labels are
    readable, and the minor/unmapped panels are not clipped.
-6. Open B3 and confirm each matrix row sums to 100%, diagonal counts match the
+7. Open B3 and confirm each matrix row sums to 100%, diagonal counts match the
    persistence bars, and the legend does not cover data.
-7. Open C1 and confirm farm mean lines, observed min–max bands, the Apr–Sep
+8. Open C1 and confirm farm mean lines, observed min–max bands, the Apr–Sep
    window, and cell-year sample sizes are clear.
-8. Open C2 and confirm IL has one cell, IA and NE have two, and cell-year points,
+9. Open C2 and confirm IL has one cell, IA and NE have two, and cell-year points,
    cell means, and farm means are visually distinct.
-9. Open C3 and confirm IL has one cluster, IA and NE each have two cell clusters,
-   the filled farm-year markers sit inside their cell clouds, and every filled
-   marker shows its two-digit year.
-10. Spot-check the CSV row counts: 30 fields, 150 field-years, 120 transitions,
-    300 monthly cell-year rows, 25 cell-years, 15 farm-years.
-11. Read `run_manifest.json` and confirm every check says `passed: true`, the
+10. Open C3 and confirm IL has one cluster, IA and NE each have two cell clusters,
+    the filled farm-year markers sit inside their cell clouds, and every filled
+    marker shows its two-digit year.
+11. Spot-check the CSV row counts: 30 fields, 30 geometry rows, 4 geometry
+    summary rows, 150 field-years, 120 transitions, 300 monthly cell-year rows,
+    25 cell-years, 15 farm-years.
+12. Read `run_manifest.json` and confirm every check says `passed: true`, the
     POWER cells are IL=1, IA=2, NE=2, the county layer is TIGER 2025, and the
     limitations are present.
-12. Confirm no file under `growers/` changed. The module only writes under the
+13. Confirm no file under `growers/` changed. The module only writes under the
     `eda/field-comparison` output directory.
-13. Read `synthesis/key_findings.md` and confirm each finding names its
+14. Read `synthesis/key_findings.md` and confirm each finding names its
     observation level (field, farm group, or weather grid), gives agricultural
     context without causal or management claims, and distinguishes the 2019-2023
     crop window from the 2021-2025 weather window.
-14. Confirm every number in the findings appears in `synthesis/key_metrics.csv`
+15. Confirm every number in the findings appears in `synthesis/key_metrics.csv`
     with a source table and source columns, and that the figure index paths exist.
-15. Run `verify_outputs.py`. Confirm all 19 check groups pass, including the nine
-    approved figure hashes, 14 table hashes, 43 source inputs, composition
-    closure, transition accounting, and Phase 2 commit ancestry.
+16. Run `verify_outputs.py`. Confirm all 21 check groups pass, including the ten
+    approved figure hashes, 16 table hashes, 43 source inputs, composition
+    closure, A4 geometry consistency, transition accounting, and Phase 2 commit
+    ancestry.
 
 ## Regeneration
 
 The figures are deterministic for a fixed profile and runtime dataset. Re-running
-the command overwrites the Phase 2 outputs in place. `run_manifest.json` records
-a new `generated_at` timestamp and the same input paths.
+the command overwrites the rendered outputs in place. `run_manifest.json` records
+a new `generated_at` timestamp and the same input paths. Use
+`--manifest-mode merge` with a subset to preserve the other artifact entries.
 
 The synthesis is rebuilt from the approved CSVs only. Re-running
 `build_synthesis.py` overwrites the five files under `synthesis/` and leaves the
@@ -147,6 +161,9 @@ figures, tables, manifest, and source inputs untouched.
   0.2% on all 30 fields.
 - A2 uses the field polygons and a local county outline as context; there is no
   basemap, imagery, or neighbouring-county mosaic.
+- A4 uses only the existing validated field polygons. Area and perimeter come from
+  each farm's UTM projection; compactness and area–compactness Spearman values are
+  descriptive and describe the 30 selected fields only.
 - A3 reads only eligible counts and quintile ranges from the existing CSB
   manifest; individual eligible geometries are not read or rebuilt.
 - B1 shows dominant classes only; B2 supplies the area-weighted class composition.

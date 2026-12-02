@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the Phase 2 field-comparison EDA (A1, A2, A3, B1, B2, B3, C1, C2, C3).
+"""Run the field-comparison EDA (A1-A4, B1-B3, C1-C3).
 
 Outputs are written only under the runtime EDA directory:
 
@@ -43,6 +43,7 @@ from src.plots_composition import plot_b2
 from src.plots_coverage import plot_a3
 from src.plots_distributions import plot_c2
 from src.plots_field_size import plot_a1
+from src.plots_geometry import plot_a4
 from src.plots_rotation import plot_b3
 from src.plots_weather import plot_c3
 
@@ -50,6 +51,7 @@ IMPLEMENTED = {
     "a1": "Field-size distribution",
     "a2": "Field boundary maps and geometry table",
     "a3": "Selected vs eligible sample coverage",
+    "a4": "Field-boundary geometry comparison",
     "b1": "Dominant CDL crop sequence heatmaps",
     "b2": "Farm-year crop composition",
     "b3": "Rotation transition comparison",
@@ -146,9 +148,35 @@ def _manifest(
     }
 
 
+def _merge_manifest(existing: dict[str, Any], current: dict[str, Any]) -> dict[str, Any]:
+    """Splice a subset run into the previous manifest without losing artifacts."""
+    merged = dict(existing)
+    for key in (
+        "module",
+        "module_version",
+        "phase",
+        "profile",
+        "profile_path",
+        "generated_at",
+        "data_root",
+        "output_dir",
+        "validation",
+        "summary",
+        "power_cells",
+        "inputs",
+        "county_layer",
+        "caveats",
+    ):
+        if key in current:
+            merged[key] = current[key]
+    merged["figures"] = {**existing.get("figures", {}), **current.get("figures", {})}
+    merged["tables"] = {**existing.get("tables", {}), **current.get("tables", {})}
+    return merged
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Phase 2 field-level EDA for the Assignment 2 profile."
+        description="Field-level EDA for the Assignment 2 profile."
     )
     parser.add_argument(
         "--profile",
@@ -167,8 +195,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--figures",
-        default="a1,a2,a3,b1,b2,b3,c1,c2,c3",
-        help="Comma-separated figure ids to render (default: all nine figures)",
+        default="a1,a2,a3,a4,b1,b2,b3,c1,c2,c3",
+        help="Comma-separated figure ids to render (default: all ten figures)",
+    )
+    parser.add_argument(
+        "--manifest-mode",
+        choices=("replace", "merge"),
+        default="replace",
+        help=(
+            "replace writes a manifest for this run only; merge keeps existing "
+            "artifact entries and adds or updates the rendered ones"
+        ),
     )
     parser.add_argument(
         "--list",
@@ -197,7 +234,7 @@ def main(argv: list[str] | None = None) -> int:
         else data_root / "data-pipeline" / "eda" / "field-comparison" / profile["profile"]
     )
 
-    print("Phase 2 field-comparison EDA")
+    print("Field-comparison EDA")
     print(f"  profile : {profile['profile']} ({profile_path})")
     print(f"  data    : {data_root}")
     print(f"  output  : {output_dir}")
@@ -258,6 +295,15 @@ def main(argv: list[str] | None = None) -> int:
             tables_dir / "a3_selected_fields.csv",
         )
         print(f"  wrote {artifacts['a3']['figure']}")
+
+    if "a4" in figure_ids:
+        artifacts["a4"] = plot_a4(
+            farms,
+            figures_dir / "a4_boundary_geometry.png",
+            tables_dir / "a4_boundary_geometry.csv",
+            tables_dir / "a4_boundary_geometry_summary.csv",
+        )
+        print(f"  wrote {artifacts['a4']['figure']}")
 
     if "b1" in figure_ids:
         artifacts["b1"] = plot_b1(
@@ -325,6 +371,9 @@ def main(argv: list[str] | None = None) -> int:
         artifacts=artifacts,
     )
     manifest_path = output_dir / "run_manifest.json"
+    if args.manifest_mode == "merge" and manifest_path.is_file():
+        existing = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest = _merge_manifest(existing, manifest)
     manifest_path.write_text(
         json.dumps(manifest, indent=2, sort_keys=False) + "\n", encoding="utf-8"
     )

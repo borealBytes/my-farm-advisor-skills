@@ -78,6 +78,7 @@
     "B3 persistence is the descriptive share of observed consecutive-year transitions that keep the same dominant crop. Four transitions per field and ten fields per farm do not support a rotation probability, Markov estimate, or hypothesis test.",
     "C1 and C2 use POWER cell-year aggregates. Observed min-max bands and cell spreads are not confidence intervals, and five years are too few for distributional or trend inference.",
     "The boundary crop label comes from USDA CSB and matches the 2023 CDL dominant class on all 30 fields. It is not a 2024 observation.",
+    "A4 field-shape metrics are computed from the selected field polygons in each farm's UTM projection. Compactness and area-compactness Spearman values describe the 30 purposively selected fields only; they are not a county, state, or statewide shape distribution and do not support claims about management, productivity, or edge effects.",
     "County outlines come from the local Census TIGER 2025 layer and are used only for visual context. They are not a farm boundary or management source.",
     "No yield, management, input, or soil data are present. No performance, practice, or soil-driven claim is supported.",
     "CDL rotation outlooks and predicted next crops are heuristics. They are not observed outcomes and are not plotted."

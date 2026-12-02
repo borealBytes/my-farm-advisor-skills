@@ -30,9 +30,12 @@ Read `GUIDE.md` first, then `profiles/assignment2.json` and
   CSV, JSON, and the approved Markdown synthesis.
 - Keep weather analysis at the POWER-cell or farm-year level; never treat 30
   fields as 30 independent weather series.
-- Implemented surface is A1, A2, A3, B1, B2, B3, C1, C2, C3 plus shared
+- Implemented surface is A1, A2, A3, A4, B1, B2, B3, C1, C2, C3 plus shared
   contract/load/derive/style/synthesis. Do not add new analyses without an
   explicit request.
+- A4 reuses the existing validated boundary geometries and adds only projected
+  area, perimeter, bounding-box, and Polsby-Popper compactness metrics. Do not
+  introduce new geospatial layers, basemaps, imagery, or source downloads for it.
 - Keep the Phase 3 synthesis read-only. It reads approved CSVs and the manifest
   only; every finding number must map to a `key_metrics.csv` row with a source
   table and source columns. The builder must refuse to run on changed approved

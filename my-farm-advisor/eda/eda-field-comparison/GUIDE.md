@@ -3,11 +3,11 @@ name: eda-field-comparison
 description: >
   Field-level exploratory analysis for multi-field, multi-farm datasets built from
   field boundaries, CDL crop history, and NASA POWER weather. Produces static
-  boundary maps, crop-sequence heatmaps, and farm-year climate-space figures with
-  supporting CSV tables.
-version: 0.2.0
+  boundary maps, field-geometry comparisons, crop-sequence heatmaps, and farm-year
+  climate-space figures with supporting CSV tables.
+version: 0.4.0
 author: Boreal Bytes
-tags: [eda, fields, boundaries, cdl, weather, comparison, maps]
+tags: [eda, fields, boundaries, geometry, cdl, weather, comparison, maps]
 ---
 
 # Workflow: eda-field-comparison
@@ -17,7 +17,7 @@ tags: [eda, fields, boundaries, cdl, weather, comparison, maps]
 Use this workflow when a farm dataset has multiple fields across one or more
 farms and the question is comparative rather than predictive:
 
-- How do field sizes and layouts differ within and across farms?
+- How do field sizes, shapes, and layouts differ within and across farms?
 - What crop did each field grow, and which fields rotate?
 - How do growing-season temperature and precipitation differ by farm and year?
 
@@ -31,14 +31,17 @@ paths and years do not live in the plotting code.
 |---|---|---|
 | Phase 1 | Shared contract/load/derive layer, A2, B1, C3 | Implemented and reviewed |
 | Phase 2 | A1, A3, B2, B3, C1, C2 | Implemented, reviewed, and committed |
-| Phase 3 | Read-only synthesis and reproducibility package | Implemented, pending review |
+| Phase 3 | Read-only synthesis and reproducibility package | Implemented, committed, reviewed |
+| A4 addendum | Field-boundary geometry comparison plus output-catalog, synthesis, and validation extension | Implemented, pending review |
 
-All nine figures share the same contract, loaders, style, manifest, and CSV
+All ten figures share the same contract, loaders, style, manifest, and CSV
 conventions. Phase 2 adds sample coverage, composition, rotation-transition,
 climatology, and distribution views without changing the Phase 1 figure layout
-or the weather-unit rule (POWER cell, not field). Phase 3 reads only the
-approved Phase 2 outputs; it does not regenerate figures or re-read raw data for
-new analysis.
+or the weather-unit rule (POWER cell, not field). The A4 addendum extends the
+field-boundary category with a projected geometry comparison built only from the
+existing validated boundaries; it does not change A1-A3. Phase 3 reads only the
+approved field-comparison outputs; it does not regenerate figures or re-read raw
+data for new analysis.
 
 ## When to use
 
@@ -105,6 +108,7 @@ cell-year or farm-year aggregates, never 30 independent field series.
 | A1 | `figures/a1_field_size_distribution.png` + `tables/a1_field_size_distribution.csv` | How balanced is the sample by size, crop, and farm? | Across fields within a farm; across farms |
 | A2 | `figures/a2_boundary_maps.png` + `tables/a2_field_boundaries.csv` | Where are the fields, how are they clustered or spread, and does layout differ by farm? | Across fields within a farm; across farms |
 | A3 | `figures/a3_sample_coverage.png` + `tables/a3_eligible_quintiles.csv` + `tables/a3_selected_fields.csv` | How completely does the 10-field selection cover the eligible CSB size strata? | Selected vs eligible pool by farm and crop |
+| A4 | `figures/a4_boundary_geometry.png` + `tables/a4_boundary_geometry.csv` + `tables/a4_boundary_geometry_summary.csv` | How do field size and shape vary within and across farms? | Across fields within a farm; across farms |
 | B1 | `figures/b1_crop_sequence.png` + `tables/b1_dominant_crop.csv` + `tables/b1_rotation_summary.csv` | What crop did each field grow each year, and which fields are continuous corn vs rotated? | Within-field temporal; across fields; across farms |
 | B2 | `figures/b2_crop_composition.png` + `tables/b2_crop_composition.csv` + `tables/b2_crop_composition_summary.csv` | What is the crop mix and minor-class share each year? | Farm-year; across farms |
 | B3 | `figures/b3_rotation_transitions.png` + `tables/b3_rotation_transitions.csv` + `tables/b3_rotation_summary.csv` | How persistent are corn and soybeans across farms? | Field transition; across farms |
@@ -129,6 +133,20 @@ bounding box) and the county-outline source/vintage. The crop class reference is
 CDL 2023: the displayed value comes from the CSB boundary label, which matches the
 CDL 2023 dominant class on all 30 fields. The 2024 CSB ingest year is not an
 observation year.
+
+**A4 — field-boundary geometry comparison.** Purpose: add the second
+field-boundary statistical visualization and a dedicated shape comparison. The
+left panel plots projected field area against Polsby-Popper compactness
+(`4πA/P²`, where 1.0 is a circle and a square is about 0.785), colours points by
+farm, distinguishes Corn and Soybeans by marker, and annotates per-farm and
+pooled descriptive Spearman values. The right panel shows compactness
+distributions by farm with medians and sample sizes. Area and perimeter are
+computed from each field polygon in its farm's UTM zone (EPSG:32614/32615/32616).
+One CSV records the 30 field-level geometry metrics; the summary CSV records the
+three farm rows plus an `ALL` row with medians, ranges, crop-specific medians,
+and descriptive correlations. A4 reuses only the existing boundary geometries
+and adds no new data; it describes the 30 selected fields, not a statewide field
+population, and supports no management, productivity, or edge-effect claim.
 
 **A3 — selected vs eligible sample coverage.** Purpose: document how the sampled
 fields cover the existing eligible CSB pool by crop and size quintile, without
@@ -203,6 +221,7 @@ assignment2/
 │   ├── a1_field_size_distribution.png
 │   ├── a2_boundary_maps.png
 │   ├── a3_sample_coverage.png
+│   ├── a4_boundary_geometry.png
 │   ├── b1_crop_sequence.png
 │   ├── b2_crop_composition.png
 │   ├── b3_rotation_transitions.png
@@ -214,6 +233,8 @@ assignment2/
 │   ├── a2_field_boundaries.csv
 │   ├── a3_eligible_quintiles.csv
 │   ├── a3_selected_fields.csv
+│   ├── a4_boundary_geometry.csv
+│   ├── a4_boundary_geometry_summary.csv
 │   ├── b1_dominant_crop.csv
 │   ├── b1_rotation_summary.csv
 │   ├── b2_crop_composition.csv
@@ -247,7 +268,7 @@ without changing any figure, table, or analytical method.
 
 | Output | Purpose |
 |---|---|
-| `key_findings.md` | Eight plain-language findings with observation level, agricultural context, figure reference, and traceability |
+| `key_findings.md` | Nine plain-language findings with observation level, agricultural context, figure reference, and traceability |
 | `key_metrics.csv` | Long-format ledger: every number in the findings with source table and source columns |
 | `figure_index.csv` | One row per figure: question, observation level, takeaway, limitation, and paths |
 | `validation_summary.json` | Frozen Phase 2 commit, contract result, counts, source/figure/table hashes, and environment |
@@ -259,8 +280,9 @@ findings state the purposive selection, the 30-field sample, and the five shared
 POWER cells up front.
 
 The builder refuses to run if any approved figure or table hash differs from the
-frozen Phase 2 snapshot. The verifier is read-only and checks hashes, row counts,
-composition closure, transition accounting, metric traceability, finding
+frozen approved-output snapshot (Phase 2 plus the A4 geometry addendum). The
+verifier is read-only and checks hashes, row counts, composition closure,
+transition accounting, A4 geometry consistency, metric traceability, finding
 traceability, and Phase 2 commit ancestry.
 
 ## Running
@@ -275,7 +297,8 @@ python my-farm-advisor/eda/eda-field-comparison/scripts/run_field_eda.py --profi
 
 Useful options:
 
-- `--figures a1,a3,b2,b3,c1,c2` renders a subset; the default renders all nine.
+- `--figures a1,a3,a4,b2,b3,c1,c2` renders a subset; the default renders all ten.
+- `--manifest-mode merge` keeps existing artifact entries when rendering a subset.
 - `--out /path` overrides the runtime output directory.
 - `--data-root /path` overrides `DATA_PIPELINE_DATA_ROOT`.
 - `--profile /path/to/profile.json` runs another farm profile.
@@ -288,7 +311,7 @@ python my-farm-advisor/eda/eda-field-comparison/scripts/verify_outputs.py --prof
 ```
 
 `build_synthesis.py` writes only under `<profile>/synthesis/`. `verify_outputs.py`
-runs 19 read-only check groups and exits non-zero on any mismatch.
+runs 21 read-only check groups and exits non-zero on any mismatch.
 
 The module requires `pandas`, `numpy`, `matplotlib`, `geopandas`, `shapely`, and
 `pyproj`. The runtime virtual environment already provides them.
@@ -302,19 +325,21 @@ Run from the repository root:
 ```
 
 The CLI also runs the dataset contract before plotting. Every check is printed
-with `PASS` or `FAIL`; the run stops if any check fails. A successful Phase 2 run
-prints 93 checks for the Assignment 2 profile, the POWER-cell counts, and the
-artifact paths. The Phase 2 checks add field-area geometry agreement, CSB
-selection consistency, crop-composition closure, transition counts, physical
-weather ranges, exact POWER-cell counts, and monthly/cell-year aggregation counts.
+with `PASS` or `FAIL`; the run stops if any check fails. A successful run prints
+96 checks for the Assignment 2 profile, the POWER-cell counts, and the artifact
+paths. The contract checks field-area geometry agreement, projected compactness
+range, CSB selection consistency, crop-composition closure, transition counts,
+physical weather ranges, exact POWER-cell counts, and monthly/cell-year
+aggregation counts.
 
-Phase 3 adds a read-only verifier with 19 check groups: approved figure hashes,
+Phase 3 adds a read-only verifier with 21 check groups: approved figure hashes,
 approved table hashes, CSV row counts, A1 field invariants, A2 county provenance,
-A3 selection invariants, B1 crop-history structure, B2 composition closure, B3
-transition accounting, C1/C2/C3 aggregation structure, synthesis outputs, metric
-traceability, figure-index paths, finding traceability, validation-summary
-consistency, 43 source-input hashes, and Phase 2 commit ancestry. It never
-regenerates figures or writes files.
+A3 selection invariants, A4 projected geometry and summary consistency, B1
+crop-history structure, B2 composition closure, B3 transition accounting,
+C1/C2/C3 aggregation structure, synthesis outputs, metric traceability,
+figure-index paths, finding traceability, validation-summary consistency,
+43 source-input hashes, and Phase 2 commit ancestry. It never regenerates figures
+or writes files.
 
 ## Interpretive limits
 
@@ -349,6 +374,10 @@ regenerates figures or writes files.
     is supported.
 13. Rotation outlook fields in the source tables are heuristics and are not
     plotted.
+14. A4 compactness and area–compactness Spearman values are computed from the
+    selected field polygons in local UTM projections. They describe the 30
+    selected fields, not a county, state, or statewide shape distribution, and
+    they support no management, productivity, or edge-effect claim.
 
 ## Out of scope
 
@@ -360,7 +389,7 @@ regenerates figures or writes files.
 - Field-level weather inference that treats fields as independent replicates.
 - Any write to the runtime grower/farm source tree.
 
-## Review checklist for Phase 2
+## Review checklist for Phase 2 and A4
 
 - Figures render at 300 dpi and are readable without zooming.
 - A1 bars are sorted within each farm, the median line is visible, and bar labels
@@ -369,6 +398,10 @@ regenerates figures or writes files.
   drawn from the local TIGER 2025 layer at true scale.
 - A2 states the CDL 2023 crop-class reference and distinguishes it from the 2024
   CSB ingest label.
+- A4 shows area vs compactness with per-farm and pooled descriptive Spearman
+  values, and compactness distributions with farm medians and n = 10 per farm.
+- A4 states the UTM zones, the compactness definition, and the selected-field
+  limit; it makes no statewide, management, productivity, or edge-effect claim.
 - A3 distinguishes eligible quintile ranges, new fields drawn from the pool, and
   pre-existing fields; it does not imply random sampling or population inference.
 - B1 row order matches the four pattern groups and the key distinguishes CS-ALT
@@ -383,8 +416,9 @@ regenerates figures or writes files.
   have two.
 - C3 makes the five POWER cells, the filled/open marker meanings, and the
   equal-weight farm-year averaging visible, with no data hidden by annotations.
-- CSV tables match the figure counts (30 fields, 150 field-years, 120 transitions,
-  300 monthly cell-year rows, 25 cell-years, 15 farm-years).
+- CSV tables match the figure counts (30 fields, 30 geometry rows, 4 geometry
+  summary rows, 150 field-years, 120 transitions, 300 monthly cell-year rows,
+  25 cell-years, 15 farm-years).
 - `run_manifest.json` lists all checks as passed and records the five cells.
 - No file under `growers/` changed.
 
@@ -399,6 +433,6 @@ regenerates figures or writes files.
   POWER cells.
 - `key_metrics.csv` rows resolve to an existing source table and source columns.
 - `figure_index.csv` paths exist, and `validation_summary.json` records the frozen
-  Phase 2 commit, 93 contract checks, and matching hashes.
-- `verify_outputs.py` passes all 19 check groups without changing any figure,
+  Phase 2 commit, 96 contract checks, and matching hashes.
+- `verify_outputs.py` passes all 21 check groups without changing any figure,
   table, manifest, or source input.

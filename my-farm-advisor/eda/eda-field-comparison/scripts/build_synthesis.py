@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Build the read-only Phase 3 synthesis for the Assignment 2 profile.
 
-The builder reads only the approved Phase 2 CSVs and ``run_manifest.json``.  It
-refuses to run if any approved figure or table hash differs from the frozen
-snapshot, and it never writes outside ``<profile>/synthesis/``.
+The builder reads only the approved Phase 2 CSVs, the A4 geometry addendum CSVs,
+and ``run_manifest.json``.  It refuses to run if any approved figure or table hash
+differs from the frozen snapshot, and it never writes outside
+``<profile>/synthesis/``.
 
 Usage::
 

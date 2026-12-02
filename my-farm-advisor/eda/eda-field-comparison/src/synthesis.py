@@ -1,9 +1,10 @@
 """Read-only synthesis of the approved Assignment 2 field-comparison outputs.
 
 This module does not read raw grower data for new analysis and never modifies
-figures, tables, or source inputs.  It reads the approved Phase 2 CSVs and
-``run_manifest.json``, checks their SHA-256 hashes against the approved
-snapshot, and writes five synthesis artifacts under ``<profile>/synthesis/``.
+figures, tables, or source inputs.  It reads the approved Phase 2 CSVs, the A4
+geometry addendum CSVs, and ``run_manifest.json``, checks their SHA-256 hashes
+against the approved snapshot, and writes five synthesis artifacts under
+``<profile>/synthesis/``.
 
 The synthesis is deliberately descriptive.  Every number used in
 ``key_findings.md`` is represented in ``key_metrics.csv`` with a source table
@@ -27,7 +28,7 @@ import pandas as pd
 
 from . import __version__
 
-SYNTHESIS_VERSION = "1.0.0"
+SYNTHESIS_VERSION = "1.1.0"
 
 PHASE2_COMMIT = "5f4b3bc5cd76e074c066882278b5f4a54587b5fa"
 
@@ -35,6 +36,7 @@ APPROVED_FIGURE_HASHES = {
     "a1_field_size_distribution.png": "d166e8e446f6722d253c3620a976b2b569c7e80821fe3292efba882710c79a44",
     "a2_boundary_maps.png": "088ec8acc188b3bdbc09216428273eda7b3ee19b96e9304a4e25a78f1a20849e",
     "a3_sample_coverage.png": "6c06636139980290c68c56883e5f2b2764744cec03216f4e55e62a21a2229b5d",
+    "a4_boundary_geometry.png": "d3efbb23ad1dc43a76766ff25830c32b2f26c962242a85a6dfb0d6c832aa7e33",
     "b1_crop_sequence.png": "a439250d15327803631b93462fa430c73741303471a7b5df9e2ef8a3bbae933d",
     "b2_crop_composition.png": "3cffc4017dd1fec444acedf1bb97d60b046b2bf66379c6ac1a00b4437223bdfd",
     "b3_rotation_transitions.png": "a36dadc98b14e4608e91d1f9c9379716b07b64498229933af0bcf68dab48b97b",
@@ -54,6 +56,8 @@ APPROVED_TABLE_HASHES = {
     "a2_field_boundaries.csv": "83227f948337e9df28e498dbb2236bfb930390705883365f601175e286b6bfde",
     "a3_eligible_quintiles.csv": "2d8f0bf37e79ca4d333b14df436f51bdf61b315179305f93602f353d2a4f952c",
     "a3_selected_fields.csv": "c2200705dae17714c01e23cc33bb297aa514ec5760d96228517a3e8b94f2dd38",
+    "a4_boundary_geometry.csv": "c374f5cc0eeb7214eaf9a1aebabf401405beb80896a03d879d92412206979a4f",
+    "a4_boundary_geometry_summary.csv": "af10dfd66aeb073edf286045b293560d1e022ad1f6d8d3ebb35e56513eabed5a",
     "b1_dominant_crop.csv": "5f424f3173cbadcb0170dc3a02a141c4ef357c013463cfb3a63d3a91a677f4e2",
     "b1_rotation_summary.csv": "c7bf6f34b5db78d088d5f6eab0ba1631e4b56997114accf4624cf3ed70242c90",
     "b2_crop_composition.csv": "5d7dc06e0f40a2c38dded3800efce642c46650e4273fddbb5d294bca1dbc4dc5",
@@ -66,13 +70,15 @@ APPROVED_TABLE_HASHES = {
     "c3_climate_space.csv": "fabd64aad672e55fbc6bb457947e3faafb6f20bf99cd52904a00955b85035ba1",
 }
 
-EXPECTED_FIGURE_IDS = ("a1", "a2", "a3", "b1", "b2", "b3", "c1", "c2", "c3")
+EXPECTED_FIGURE_IDS = ("a1", "a2", "a3", "a4", "b1", "b2", "b3", "c1", "c2", "c3")
 
 TABLE_FILES = {
     "a1": "a1_field_size_distribution.csv",
     "a2": "a2_field_boundaries.csv",
     "a3_eligible": "a3_eligible_quintiles.csv",
     "a3_selected": "a3_selected_fields.csv",
+    "a4_geometry": "a4_boundary_geometry.csv",
+    "a4_summary": "a4_boundary_geometry_summary.csv",
     "b1_dominant": "b1_dominant_crop.csv",
     "b1_summary": "b1_rotation_summary.csv",
     "b2_composition": "b2_crop_composition.csv",
@@ -313,6 +319,166 @@ def build_key_metrics(
                 farm=farm,
                 state=state,
             )
+
+    a4_summary = tables["a4_summary"]
+    for _, row in a4_summary[a4_summary["farm_key"] != "ALL"].iterrows():
+        state = str(row["state"]).upper()
+        farm = str(row["farm_key"])
+        source = TABLE_FILES["a4_summary"]
+        for suffix, label, column, unit, denominator in (
+            (
+                "FIELDS",
+                "Selected fields with projected geometry",
+                "fields",
+                "fields",
+                "",
+            ),
+            (
+                "AREA_MEDIAN_HA",
+                "Median field area from projected geometry",
+                "area_ha_median",
+                "ha",
+                "selected fields",
+            ),
+            (
+                "AREA_MIN_HA",
+                "Smallest field area from projected geometry",
+                "area_ha_min",
+                "ha",
+                "selected fields",
+            ),
+            (
+                "AREA_MAX_HA",
+                "Largest field area from projected geometry",
+                "area_ha_max",
+                "ha",
+                "selected fields",
+            ),
+            (
+                "COMPACTNESS_MEDIAN",
+                "Median Polsby-Popper compactness",
+                "compactness_median",
+                "index (0-1]",
+                "selected fields",
+            ),
+            (
+                "COMPACTNESS_MIN",
+                "Lowest Polsby-Popper compactness",
+                "compactness_min",
+                "index (0-1]",
+                "selected fields",
+            ),
+            (
+                "COMPACTNESS_MAX",
+                "Highest Polsby-Popper compactness",
+                "compactness_max",
+                "index (0-1]",
+                "selected fields",
+            ),
+            (
+                "CORN_COMPACTNESS_MEDIAN",
+                "Median compactness of corn fields",
+                "corn_compactness_median",
+                "index (0-1]",
+                "selected corn fields",
+            ),
+            (
+                "SOYBEAN_COMPACTNESS_MEDIAN",
+                "Median compactness of soybean fields",
+                "soybean_compactness_median",
+                "index (0-1]",
+                "selected soybean fields",
+            ),
+            (
+                "SPEARMAN_AREA_COMPACTNESS",
+                "Descriptive Spearman correlation between field area and compactness",
+                "spearman_area_compactness",
+                "rho",
+                "selected fields",
+            ),
+            (
+                "SPEARMAN_N",
+                "Fields behind the area-compactness correlation",
+                "spearman_n",
+                "fields",
+                "",
+            ),
+        ):
+            _metric(
+                rows,
+                f"A4_{state}_{suffix}",
+                "a4",
+                "field",
+                label,
+                row[column],
+                unit,
+                denominator,
+                source,
+                column,
+                farm=farm,
+                state=state,
+            )
+
+    all_a4 = a4_summary[a4_summary["farm_key"] == "ALL"].iloc[0]
+    for suffix, label, column, unit, denominator in (
+        ("FIELDS", "Selected fields with projected geometry", "fields", "fields", ""),
+        (
+            "AREA_MEDIAN_HA",
+            "Median field area from projected geometry",
+            "area_ha_median",
+            "ha",
+            "selected fields",
+        ),
+        (
+            "COMPACTNESS_MEDIAN",
+            "Median Polsby-Popper compactness",
+            "compactness_median",
+            "index (0-1]",
+            "selected fields",
+        ),
+        (
+            "COMPACTNESS_MIN",
+            "Lowest Polsby-Popper compactness",
+            "compactness_min",
+            "index (0-1]",
+            "selected fields",
+        ),
+        (
+            "COMPACTNESS_MAX",
+            "Highest Polsby-Popper compactness",
+            "compactness_max",
+            "index (0-1]",
+            "selected fields",
+        ),
+        (
+            "SPEARMAN_AREA_COMPACTNESS",
+            "Pooled descriptive Spearman correlation between field area and compactness",
+            "spearman_area_compactness",
+            "rho",
+            "selected fields",
+        ),
+        (
+            "SPEARMAN_N",
+            "Fields behind the pooled area-compactness correlation",
+            "spearman_n",
+            "fields",
+            "",
+        ),
+    ):
+        _metric(
+            rows,
+            f"A4_ALL_{suffix}",
+            "a4",
+            "all levels",
+            label,
+            all_a4[column],
+            unit,
+            denominator,
+            TABLE_FILES["a4_summary"],
+            column,
+            farm="ALL",
+            state="ALL",
+        )
 
     a3_eligible = tables["a3_eligible"]
     a3_selected = tables["a3_selected"]
@@ -823,6 +989,16 @@ def build_figure_index() -> pd.DataFrame:
             "table_paths": "tables/a3_eligible_quintiles.csv;tables/a3_selected_fields.csv",
         },
         {
+            "figure_id": "a4",
+            "title": "Field-boundary geometry comparison",
+            "question": "How do field size and shape vary within and across farms?",
+            "observation_level": "field",
+            "key_takeaway": "Field sizes and shapes differ within and across farms; compactness is highest in Nebraska, and the descriptive area-compactness association is negative in Illinois and Iowa and positive in Nebraska.",
+            "limitation": "Polsby-Popper compactness and Spearman values describe the 30 purposively selected fields; they are not a statewide shape distribution and do not support management, productivity, or edge-effect claims.",
+            "figure_path": "figures/a4_boundary_geometry.png",
+            "table_paths": "tables/a4_boundary_geometry.csv;tables/a4_boundary_geometry_summary.csv",
+        },
+        {
             "figure_id": "b1",
             "title": "Dominant crop sequence",
             "question": "What crop did each field grow each year, and which fields are continuous corn vs rotated?",
@@ -898,6 +1074,11 @@ def _pct(value: Any, digits: int = 0) -> str:
     return f"{float(value):.{digits}f}%"
 
 
+def _signed(value: Any, digits: int = 2) -> str:
+    """Format a signed descriptive statistic with a typographic minus."""
+    return f"{float(value):+.{digits}f}".replace("-", "−")
+
+
 def _list(value: Any) -> str:
     items = [item.strip() for item in str(value).split(",") if item.strip()]
     if not items:
@@ -922,7 +1103,7 @@ def build_key_findings(metrics: pd.DataFrame) -> str:
 
 ## How to read these findings
 
-These findings summarize the nine approved figures for Assignment 2. They are
+These findings summarize the ten approved figures for Assignment 2. They are
 descriptive: they report what the selected fields, farm groups, and weather cells
 show. They do not predict outcomes, test causes, or recommend management
 actions. Every number below appears in `key_metrics.csv` with a source table and
@@ -966,7 +1147,19 @@ source columns, so each statement can be checked without rerunning the analysis.
 
 **Traceability:** `A1_IL_MIN_HA`, `A1_IL_MAX_HA`, `A1_IA_MIN_HA`, `A1_IA_MAX_HA`, `A1_NE_MIN_HA`, `A1_NE_MAX_HA`, `A1_IL_MEDIAN_HA`, `A1_IA_MEDIAN_HA`, `A1_NE_MEDIAN_HA`, `A1_IL_TOP5_SHARE_PCT`, `A1_IA_TOP5_SHARE_PCT`, `A1_NE_TOP5_SHARE_PCT` — from `a1_field_size_distribution.csv`.
 
-### Finding 2 — New-field coverage of eligible size groups is uneven by design
+### Finding 2 — Field shape varies within and across farms
+
+**Observation level:** Field level (the 10 selected fields in each farm).
+
+**What we found:** Polsby-Popper compactness, where 1.0 is a circle and a square is about 0.785, had a median of {_num(value("A4_IL_COMPACTNESS_MEDIAN"), 2)} in Illinois, {_num(value("A4_IA_COMPACTNESS_MEDIAN"), 2)} in Iowa, and {_num(value("A4_NE_COMPACTNESS_MEDIAN"), 2)} in Nebraska. Within-farm ranges were {_num(value("A4_IL_COMPACTNESS_MIN"), 2)}–{_num(value("A4_IL_COMPACTNESS_MAX"), 2)}, {_num(value("A4_IA_COMPACTNESS_MIN"), 2)}–{_num(value("A4_IA_COMPACTNESS_MAX"), 2)}, and {_num(value("A4_NE_COMPACTNESS_MIN"), 2)}–{_num(value("A4_NE_COMPACTNESS_MAX"), 2)}. Median field area was {_num(value("A4_IL_AREA_MEDIAN_HA"))} ha in Illinois, {_num(value("A4_IA_AREA_MEDIAN_HA"))} ha in Iowa, and {_num(value("A4_NE_AREA_MEDIAN_HA"))} ha in Nebraska. The descriptive area–compactness Spearman correlation was {_signed(value("A4_IL_SPEARMAN_AREA_COMPACTNESS"))} in Illinois, {_signed(value("A4_IA_SPEARMAN_AREA_COMPACTNESS"))} in Iowa, and {_signed(value("A4_NE_SPEARMAN_AREA_COMPACTNESS"))} in Nebraska (n = {_num(value("A4_IL_SPEARMAN_N"))} fields each); pooled across all {_num(value("A4_ALL_SPEARMAN_N"))} fields it was {_signed(value("A4_ALL_SPEARMAN_AREA_COMPACTNESS"))}.
+
+**What this means in an agricultural context:** Compactness describes how close a field is to a circle; long or irregular parcels have lower values. Field shape can affect the amount of edge and the ease of field operations, but these data contain no management, yield, or edge-effect measurements, so the figure does not show that shape causes any outcome. The values describe the 30 selected fields, not a county or statewide field population.
+
+**Figure:** A4
+
+**Traceability:** `A4_IL_COMPACTNESS_MEDIAN`, `A4_IA_COMPACTNESS_MEDIAN`, `A4_NE_COMPACTNESS_MEDIAN`, `A4_IL_COMPACTNESS_MIN`, `A4_IL_COMPACTNESS_MAX`, `A4_IA_COMPACTNESS_MIN`, `A4_IA_COMPACTNESS_MAX`, `A4_NE_COMPACTNESS_MIN`, `A4_NE_COMPACTNESS_MAX`, `A4_IL_AREA_MEDIAN_HA`, `A4_IA_AREA_MEDIAN_HA`, `A4_NE_AREA_MEDIAN_HA`, `A4_IL_SPEARMAN_AREA_COMPACTNESS`, `A4_IA_SPEARMAN_AREA_COMPACTNESS`, `A4_NE_SPEARMAN_AREA_COMPACTNESS`, `A4_IL_SPEARMAN_N`, `A4_ALL_SPEARMAN_N`, `A4_ALL_SPEARMAN_AREA_COMPACTNESS` — from `a4_boundary_geometry_summary.csv`.
+
+### Finding 3 — New-field coverage of eligible size groups is uneven by design
 
 **Observation level:** Field level, compared with the existing eligible field pool.
 
@@ -980,7 +1173,7 @@ source columns, so each statement can be checked without rerunning the analysis.
 
 ## Farm-group observations
 
-### Finding 3 — Corn is the largest area share in most farm-years, with Illinois the most variable
+### Finding 4 — Corn is the largest area share in most farm-years, with Illinois the most variable
 
 **Observation level:** Farm-group level (all 10 selected fields combined in each farm-year).
 
@@ -992,7 +1185,7 @@ source columns, so each statement can be checked without rerunning the analysis.
 
 **Traceability:** `B2_IL_CORN_MIN_PCT`, `B2_IL_CORN_MAX_PCT`, `B2_IA_CORN_MIN_PCT`, `B2_IA_CORN_MAX_PCT`, `B2_NE_CORN_MIN_PCT`, `B2_NE_CORN_MAX_PCT`, `B2_IL_SOY_MIN_PCT`, `B2_IL_SOY_MAX_PCT`, `B2_IA_SOY_MIN_PCT`, `B2_IA_SOY_MAX_PCT`, `B2_NE_SOY_MIN_PCT`, `B2_NE_SOY_MAX_PCT`, `B2_MINOR_MAX_EXCL_IL2019_PCT`, `B2_IL_2019_MINOR_PCT`, `B2_IL_UNMAPPED_MAX_PCT`, `B2_IA_UNMAPPED_MAX_PCT`, `B2_NE_UNMAPPED_MAX_PCT` — from `b2_crop_composition_summary.csv`.
 
-### Finding 4 — Corn repeats more often than soybeans in these short sequences
+### Finding 5 — Corn repeats more often than soybeans in these short sequences
 
 **Observation level:** Field level (year-to-year transitions within each field), summarized by farm group.
 
@@ -1006,7 +1199,7 @@ source columns, so each statement can be checked without rerunning the analysis.
 
 ## Weather-grid observations
 
-### Finding 5 — The three farms have different seasonal temperature profiles
+### Finding 6 — The three farms have different seasonal temperature profiles
 
 **Observation level:** Weather-grid level (NASA POWER cells, 2021–2025).
 
@@ -1018,7 +1211,7 @@ source columns, so each statement can be checked without rerunning the analysis.
 
 **Traceability:** `C1_IL_APR_SEP_MEAN_T2M_C`, `C1_IA_APR_SEP_MEAN_T2M_C`, `C1_NE_APR_SEP_MEAN_T2M_C`, `C1_IL_JUL_MEAN_PRECIP_MM`, `C1_IA_JUL_MEAN_PRECIP_MM`, `C1_NE_JUL_MEAN_PRECIP_MM`, `C1_IL_N_CELLS`, `C1_IA_N_CELLS`, `C1_NE_N_CELLS` — from `c1_seasonal_climatology.csv`.
 
-### Finding 6 — Growing seasons vary widely from year to year
+### Finding 7 — Growing seasons vary widely from year to year
 
 **Observation level:** Weather-grid level (25 cell-years across five cells, 2021–2025).
 
@@ -1032,7 +1225,7 @@ source columns, so each statement can be checked without rerunning the analysis.
 
 ## All-level observations
 
-### Finding 7 — Crop and weather results cover different time windows
+### Finding 8 — Crop and weather results cover different time windows
 
 **Observation level:** All levels.
 
@@ -1044,7 +1237,7 @@ source columns, so each statement can be checked without rerunning the analysis.
 
 **Traceability:** `ALL_CDL_YEARS`, `ALL_FIELDS`, `B3_TOTAL_TRANSITIONS`, `ALL_WEATHER_YEARS`, `ALL_CELL_YEARS`, `ALL_FARM_YEARS`, `ALL_OVERLAP_YEARS` — from `run_manifest.json`, `b3_rotation_transitions.csv`, `c2_growing_season_cells.csv`, and `c3_climate_space.csv`.
 
-### Finding 8 — The sample is small and deliberately chosen
+### Finding 9 — The sample is small and deliberately chosen
 
 **Observation level:** All levels.
 
@@ -1052,7 +1245,7 @@ source columns, so each statement can be checked without rerunning the analysis.
 
 **What this means in an agricultural context:** These results are a structured description of a small, deliberately chosen sample. They can support discussion and further questions, but they are not a basis for farm-specific recommendations or county-level conclusions.
 
-**Figure:** A1, A3
+**Figure:** A1, A3, A4
 
 **Traceability:** `ALL_FARMS`, `ALL_FIELDS`, `ALL_POWER_CELLS` — from `run_manifest.json`; selection constraints are recorded in the profile and manifest caveats.
 
@@ -1061,6 +1254,7 @@ source columns, so each statement can be checked without rerunning the analysis.
 - They do not estimate county or state crop acreage.
 - They do not estimate rotation probabilities for other fields.
 - They do not show that weather caused a crop choice or a rotation pattern.
+- They do not show that field shape causes management, yield, or edge-effect outcomes.
 - They do not support farm-specific management recommendations.
 """
 
@@ -1069,10 +1263,10 @@ def build_readme() -> str:
     """Return the synthesis README."""
     return """# Assignment 2 synthesis
 
-This folder contains the Phase 3 synthesis of the nine approved field-comparison
-figures. It is generated from the approved Phase 2 CSVs and `run_manifest.json`.
-It does not read raw grower data for new analysis, does not refit models, and
-does not modify figures or tables.
+This folder contains the Phase 3 synthesis of the ten approved field-comparison
+figures. It is generated from the approved Phase 2 CSVs, the A4 geometry
+addendum CSVs, and `run_manifest.json`. It does not read raw grower data for new
+analysis, does not refit models, and does not modify figures or tables.
 
 ## Files
 
@@ -1123,7 +1317,7 @@ The synthesis can be rebuilt without touching the approved figures:
 ```
 
 The builder refuses to run if any approved figure or table hash differs from the
-frozen Phase 2 snapshot.
+frozen approved-output snapshot (Phase 2 plus A4).
 """
 
 
@@ -1197,6 +1391,11 @@ def build_validation_summary(
             "cell_years": int(len(c2)),
             "farm_years": int(len(farm_year)),
             "monthly_cell_years": int(len(c2) * 12),
+            "boundary_geometry_fields": int(len(tables["a4_geometry"])),
+            "boundary_geometry_farms": int(
+                (tables["a4_summary"]["farm_key"] != "ALL").sum()
+            ),
+            "boundary_geometry_summary_rows": int(len(tables["a4_summary"])),
         },
         "approved_figure_hashes": APPROVED_FIGURE_HASHES,
         "approved_phase1_hashes": APPROVED_PHASE1_HASHES,

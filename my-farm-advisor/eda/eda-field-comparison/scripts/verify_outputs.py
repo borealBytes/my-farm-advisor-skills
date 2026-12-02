@@ -4,7 +4,7 @@
 The verifier never regenerates figures, never writes files, and never reads raw
 farm data for analysis.  It checks:
 
-* approved figure and table hashes (Phase 1 and Phase 2)
+* approved figure and table hashes (Phase 1, Phase 2, and the A4 addendum)
 * the 43 source-input hashes recorded in ``synthesis/validation_summary.json``
 * CSV row counts and analytical invariants
 * metric-ledger traceability (source table and source columns exist)
@@ -26,6 +26,7 @@ import sys
 from pathlib import Path
 from typing import Any, Callable
 
+import numpy as np
 import pandas as pd
 
 MODULE_ROOT = Path(__file__).resolve().parent.parent
@@ -52,6 +53,8 @@ EXPECTED_ROWS = {
     "a2_field_boundaries.csv": 30,
     "a3_eligible_quintiles.csv": 30,
     "a3_selected_fields.csv": 30,
+    "a4_boundary_geometry.csv": 30,
+    "a4_boundary_geometry_summary.csv": 4,
     "b1_dominant_crop.csv": 150,
     "b1_rotation_summary.csv": 30,
     "b2_crop_composition.csv": 120,
@@ -73,6 +76,9 @@ EXPECTED_COUNTS = {
     "cell_years": 25,
     "farm_years": 15,
     "monthly_cell_years": 300,
+    "boundary_geometry_fields": 30,
+    "boundary_geometry_farms": 3,
+    "boundary_geometry_summary_rows": 4,
 }
 
 EXPECTED_SOURCE_INPUTS = 43
@@ -308,6 +314,100 @@ def main(argv: list[str] | None = None) -> int:
 
     checker.check("a3-selection-invariants", check_a3)
 
+    # --- A4 projected geometry ---------------------------------------------
+    def check_a4_geometry() -> str:
+        frame = by_filename["a4_boundary_geometry.csv"]
+        boundaries = by_filename["a2_field_boundaries.csv"]
+        _assert(frame["field_id"].nunique() == 30, "A4 must contain 30 unique fields")
+        _assert(frame["farm_key"].nunique() == 3, "A4 must contain 3 farms")
+        for farm, sub in frame.groupby("farm_key"):
+            _assert(len(sub) == 10, f"A4 {farm}: expected 10 fields")
+            mix = sub["crop"].value_counts().to_dict()
+            _assert(mix.get("Corn", 0) == 5, f"A4 {farm}: expected 5 corn fields")
+            _assert(mix.get("Soybeans", 0) == 5, f"A4 {farm}: expected 5 soybean fields")
+            _assert((sub["area_ha_geom"] > 0).all(), f"A4 {farm}: non-positive area")
+            _assert(
+                (sub["perimeter_m"] > 0).all(), f"A4 {farm}: non-positive perimeter"
+            )
+            compactness = sub["compactness_polsby_popper"]
+            _assert(
+                ((compactness > 0) & (compactness <= 1.0 + 1e-9)).all(),
+                f"A4 {farm}: compactness outside (0, 1]",
+            )
+            _assert(
+                (sub["bbox_width_m"] > 0).all()
+                and (sub["bbox_height_m"] > 0).all(),
+                f"A4 {farm}: non-positive bounding-box dimension",
+            )
+            _assert(
+                (sub["bbox_aspect_ratio"] >= 1.0 - 1e-9).all(),
+                f"A4 {farm}: bounding-box aspect ratio below 1",
+            )
+            _assert(
+                float(sub["area_agreement_pct"].abs().max()) < 0.2,
+                f"A4 {farm}: geometry area differs from the CSB attribute by 0.2% or more",
+            )
+        merged = frame[
+            ["field_id", "area_ha_geom", "perimeter_m", "compactness_polsby_popper"]
+        ].merge(
+            boundaries[
+                ["field_id", "area_ha_geom", "perimeter_m", "compactness_polsby_popper"]
+            ],
+            on="field_id",
+            suffixes=("_a4", "_a2"),
+            validate="one_to_one",
+        )
+        _assert(len(merged) == 30, "A4 and A2 field IDs do not match one-to-one")
+        for column in ("area_ha_geom", "perimeter_m", "compactness_polsby_popper"):
+            _assert(
+                np.allclose(
+                    merged[f"{column}_a4"],
+                    merged[f"{column}_a2"],
+                    rtol=1e-6,
+                    atol=1e-9,
+                ),
+                f"A4 {column} disagrees with the approved A2 geometry table",
+            )
+        return "30 fields; projected geometry, compactness, and A2 agreement valid"
+
+    checker.check("a4-geometry-invariants", check_a4_geometry)
+
+    def check_a4_summary() -> str:
+        summary = by_filename["a4_boundary_geometry_summary.csv"]
+        _assert(len(summary) == 4, "A4 summary must contain 3 farms plus an ALL row")
+        _assert(
+            set(summary["farm_key"].astype(str)) == {"il", "ia", "ne", "ALL"},
+            "A4 summary farm keys must be il, ia, ne, and ALL",
+        )
+        farms = summary[summary["farm_key"] != "ALL"]
+        _assert(len(farms) == 3, "A4 summary must contain three farm rows")
+        _assert(
+            int(farms["fields"].sum()) == 30,
+            "A4 farm rows must account for all 30 fields",
+        )
+        all_row = summary[summary["farm_key"] == "ALL"].iloc[0]
+        _assert(int(all_row["fields"]) == 30, "A4 ALL row must contain 30 fields")
+        for _, row in summary.iterrows():
+            low = float(row["compactness_min"])
+            median = float(row["compactness_median"])
+            high = float(row["compactness_max"])
+            _assert(
+                low > 0 and low <= median <= high <= 1.0 + 1e-9,
+                f"A4 summary {row['farm_key']}: compactness summary is not ordered",
+            )
+            rho = float(row["spearman_area_compactness"])
+            _assert(
+                np.isfinite(rho) and -1.0 <= rho <= 1.0,
+                f"A4 summary {row['farm_key']}: Spearman value is invalid",
+            )
+            _assert(
+                int(row["spearman_n"]) == int(row["fields"]),
+                f"A4 summary {row['farm_key']}: Spearman n does not match field count",
+            )
+        return "4 summary rows; compactness ranges and Spearman values agree"
+
+    checker.check("a4-summary-consistency", check_a4_summary)
+
     # --- B1 invariants -----------------------------------------------------
     def check_b1() -> str:
         frame = by_filename["b1_dominant_crop.csv"]
@@ -494,10 +594,12 @@ def main(argv: list[str] | None = None) -> int:
 
         # --- Figure index --------------------------------------------------
         def check_figure_index() -> str:
-            expected_ids = list(("a1", "a2", "a3", "b1", "b2", "b3", "c1", "c2", "c3"))
+            expected_ids = list(
+                ("a1", "a2", "a3", "a4", "b1", "b2", "b3", "c1", "c2", "c3")
+            )
             _assert(
                 sorted(figure_index["figure_id"].astype(str)) == sorted(expected_ids),
-                "figure_index must contain exactly the nine figure ids",
+                "figure_index must contain exactly the ten figure ids",
             )
             for _, row in figure_index.iterrows():
                 figure_path = output_dir / str(row["figure_path"])
@@ -511,7 +613,7 @@ def main(argv: list[str] | None = None) -> int:
                         (output_dir / table_path).is_file(),
                         f"figure_index points to a missing table: {table_path}",
                     )
-            return "nine figures and their tables resolve"
+            return "ten figures and their tables resolve"
 
         checker.check("figure-index", check_figure_index)
 
@@ -565,7 +667,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             contract = validation.get("contract", {})
             _assert(contract.get("passed") is True, "contract did not pass")
-            _assert(int(contract.get("check_count", 0)) == 93, "contract check count is not 93")
+            _assert(int(contract.get("check_count", 0)) == 96, "contract check count is not 96")
             counts = validation.get("counts", {})
             for name, expected in EXPECTED_COUNTS.items():
                 _assert(

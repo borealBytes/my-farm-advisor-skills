@@ -127,6 +127,23 @@ def _area_consistency(farm: FarmData) -> tuple[bool, str]:
     return relative < 0.01, f"max_relative_delta={relative:.6f}"
 
 
+def _compactness_consistency(farm: FarmData) -> tuple[bool, str]:
+    """Projected field polygons should yield compactness in (0, 1]."""
+    projected = farm.boundary.to_crs(farm.utm_epsg)
+    area_m2 = projected.geometry.area.astype(float)
+    perimeter_m = projected.geometry.length.astype(float)
+    if (area_m2 <= 0).any() or (perimeter_m <= 0).any():
+        return False, "non-positive projected area or perimeter"
+    compactness = 4.0 * np.pi * area_m2 / (perimeter_m**2)
+    in_range = bool(
+        ((compactness > 0) & (compactness <= 1.0 + 1e-9)).all()
+    )
+    return (
+        in_range,
+        f"min={compactness.min():.6f} max={compactness.max():.6f}",
+    )
+
+
 def _selection_consistency(farm: FarmData) -> tuple[bool, str]:
     """The existing CSB expansion manifest must explain the selected fields."""
     selection = farm.selection or {}
@@ -366,6 +383,14 @@ def validate_dataset(
             f"{prefix} reported field areas match projected geometry",
             area_ok,
             area_detail,
+        )
+        compactness_ok, compactness_detail = _compactness_consistency(farm)
+        _add(
+            checks,
+            f"field_compactness_{key}",
+            f"{prefix} projected field compactness is within (0, 1]",
+            compactness_ok,
+            compactness_detail,
         )
         selection_ok, selection_detail = _selection_consistency(farm)
         _add(

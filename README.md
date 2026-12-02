@@ -22,6 +22,46 @@ more power behind them. Expect the 🌱 and 🧬 trees to expand the most over t
 coming releases; their current examples are real and runnable, just fewer than
 what's coming.
 
+## Assignment 2 — Field-comparison EDA report
+
+This branch adds the Assignment 2 field-comparison EDA and a standalone PDF
+report. It covers three growers and three farms — DeKalb County, Illinois;
+Story County, Iowa; and Hamilton County, Nebraska — with 30 purposively
+selected fields (10 per farm; 5 corn + 5 soybeans). It compares field
+boundaries and geometry, USDA CDL crop history for 2019–2023, and NASA POWER
+weather for 2021–2025, producing ten figures, sixteen tables, and a read-only
+synthesis. The analysis is descriptive only; no yield, management, or soil
+data are used, and no soil analysis was required or conducted.
+
+**[Read the Assignment 2 PDF report](reports/assignment-2/field-comparison-report.pdf)**
+
+### Run Assignment 2
+
+```bash
+export DATA_PIPELINE_DATA_ROOT=/path/to/my-farm-advisor-runtime
+
+# Render the ten approved figures and their tables
+python my-farm-advisor/eda/eda-field-comparison/scripts/run_field_eda.py \
+  --profile assignment2
+
+# Build and verify the read-only synthesis
+python my-farm-advisor/eda/eda-field-comparison/scripts/build_synthesis.py \
+  --profile assignment2
+python my-farm-advisor/eda/eda-field-comparison/scripts/verify_outputs.py \
+  --profile assignment2
+
+# Rebuild the PDF report (requires reportlab)
+python reports/assignment-2/build_report.py
+
+# Repository validation
+./scripts/validate.sh
+```
+
+The EDA writes figures, tables, the run manifest, and synthesis under
+`$DATA_PIPELINE_DATA_ROOT/data-pipeline/eda/field-comparison/assignment2/`
+so runtime outputs stay outside Git. The report reads only those approved
+outputs; it does not regenerate figures or perform new analysis.
+
 ## What the output looks like
 
 Every figure below was rendered by a script in this repository from public,

@@ -1,7 +1,7 @@
 # Examples and review guide
 
-This folder contains no generated data. Phase 2 figures and tables are written
-to the runtime directory so they stay outside Git.
+This folder contains no generated data. Phase 2 figures and tables, and the
+Phase 3 synthesis, are written to the runtime directory so they stay outside Git.
 
 ## Prerequisites
 
@@ -36,6 +36,25 @@ Render one figure at a time while reviewing:
 The default run renders all nine figures. Use a comma-separated subset such as
 `--figures a1,a3,b2,b3,c1,c2` to regenerate only the Phase 2 additions.
 
+## Build Phase 3 synthesis
+
+Phase 3 reads only the approved Phase 2 CSVs and `run_manifest.json`. It never
+re-renders a figure and never re-reads raw grower data for new analysis.
+
+```bash
+"${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python" \
+  my-farm-advisor/eda/eda-field-comparison/scripts/build_synthesis.py \
+  --profile assignment2
+
+"${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python" \
+  my-farm-advisor/eda/eda-field-comparison/scripts/verify_outputs.py \
+  --profile assignment2
+```
+
+The builder refuses to run if any approved figure or table hash differs from the
+frozen Phase 2 snapshot. The verifier is read-only and exits non-zero on any
+mismatch.
+
 ## Expected outputs
 
 Under `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/field-comparison/assignment2/`:
@@ -66,6 +85,11 @@ Under `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/field-comparison/assignment2
 | `figures/c3_climate_space.png` | 15 filled farm-year markers with 2-digit years over 25 open cell-year markers, light convex hulls, descriptive Spearman annotation |
 | `tables/c3_climate_space.csv` | 25 cell-year rows plus 15 farm-year rows, with precipitation, temperature, GDD, and cell counts |
 | `run_manifest.json` | Profile, input paths, row counts, validation checks, POWER cells, county layer, and caveats (the profile limitations) |
+| `synthesis/key_findings.md` | Eight plain-language findings with observation level, agricultural context, figure reference, and traceability |
+| `synthesis/key_metrics.csv` | Long-format ledger of every number in the findings, with source table and source columns |
+| `synthesis/figure_index.csv` | One row per figure with question, observation level, key takeaway, limitation, and paths |
+| `synthesis/validation_summary.json` | Frozen Phase 2 commit, contract result, counts, source/figure/table hashes, and environment |
+| `synthesis/README.md` | Reading and verification guide for the synthesis |
 
 ## Review checklist
 
@@ -97,12 +121,25 @@ Under `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/field-comparison/assignment2
     limitations are present.
 12. Confirm no file under `growers/` changed. The module only writes under the
     `eda/field-comparison` output directory.
+13. Read `synthesis/key_findings.md` and confirm each finding names its
+    observation level (field, farm group, or weather grid), gives agricultural
+    context without causal or management claims, and distinguishes the 2019-2023
+    crop window from the 2021-2025 weather window.
+14. Confirm every number in the findings appears in `synthesis/key_metrics.csv`
+    with a source table and source columns, and that the figure index paths exist.
+15. Run `verify_outputs.py`. Confirm all 19 check groups pass, including the nine
+    approved figure hashes, 14 table hashes, 43 source inputs, composition
+    closure, transition accounting, and Phase 2 commit ancestry.
 
 ## Regeneration
 
 The figures are deterministic for a fixed profile and runtime dataset. Re-running
 the command overwrites the Phase 2 outputs in place. `run_manifest.json` records
 a new `generated_at` timestamp and the same input paths.
+
+The synthesis is rebuilt from the approved CSVs only. Re-running
+`build_synthesis.py` overwrites the five files under `synthesis/` and leaves the
+figures, tables, manifest, and source inputs untouched.
 
 ## Known simplifications
 
@@ -116,4 +153,5 @@ a new `generated_at` timestamp and the same input paths.
 - B3 treats observed transitions as descriptive shares, not a probability model.
 - C1 and C2 use POWER cell-year aggregates, never 30 independent field series.
 - C3 uses farm-year means and cell-year points; it does not fit a trend or test.
-- No report, dashboard, or narrative is produced.
+- Phase 3 synthesizes approved outputs only. It adds no dataset, model, dashboard,
+  or presentation deliverable.

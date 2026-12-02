@@ -30,12 +30,15 @@ paths and years do not live in the plotting code.
 | Phase | Scope | Status |
 |---|---|---|
 | Phase 1 | Shared contract/load/derive layer, A2, B1, C3 | Implemented and reviewed |
-| Phase 2 | A1, A3, B2, B3, C1, C2 | Implemented |
+| Phase 2 | A1, A3, B2, B3, C1, C2 | Implemented, reviewed, and committed |
+| Phase 3 | Read-only synthesis and reproducibility package | Implemented, pending review |
 
 All nine figures share the same contract, loaders, style, manifest, and CSV
 conventions. Phase 2 adds sample coverage, composition, rotation-transition,
 climatology, and distribution views without changing the Phase 1 figure layout
-or the weather-unit rule (POWER cell, not field).
+or the weather-unit rule (POWER cell, not field). Phase 3 reads only the
+approved Phase 2 outputs; it does not regenerate figures or re-read raw data for
+new analysis.
 
 ## When to use
 
@@ -48,7 +51,7 @@ or the weather-unit rule (POWER cell, not field).
 - The question needs yield, management, inputs, or soil. Those data are absent here.
 - The question needs causal or inferential farm-level claims.
 - The question needs 2024/2025 crop history. The tabular CDL window is 2019-2023.
-- You need a dashboard, HTML report, or narrative. This module stops at figures and tables.
+- You need a dashboard, HTML report, or presentation. The module stops at figures, tables, and a short Markdown synthesis.
 
 ## Data contract
 
@@ -221,6 +224,12 @@ assignment2/
 │   ├── c2_growing_season_cells.csv
 │   ├── c2_growing_season_summary.csv
 │   └── c3_climate_space.csv
+├── synthesis/
+│   ├── key_findings.md
+│   ├── key_metrics.csv
+│   ├── figure_index.csv
+│   ├── validation_summary.json
+│   └── README.md
 └── run_manifest.json
 ```
 
@@ -228,7 +237,31 @@ Figures are 300 dpi PNGs. Tables are UTF-8 CSV. `run_manifest.json` records the
 profile, input paths, row counts, all validation checks, POWER-cell groups, county
 layer source/vintage, and the profile's limitations.
 
-Generated figures, tables, and manifests stay outside Git. Do not commit them.
+Generated figures, tables, manifests, and synthesis outputs stay outside Git. Do
+not commit them.
+
+## Synthesis (Phase 3)
+
+The synthesis layer turns the approved outputs into a review-ready package
+without changing any figure, table, or analytical method.
+
+| Output | Purpose |
+|---|---|
+| `key_findings.md` | Eight plain-language findings with observation level, agricultural context, figure reference, and traceability |
+| `key_metrics.csv` | Long-format ledger: every number in the findings with source table and source columns |
+| `figure_index.csv` | One row per figure: question, observation level, takeaway, limitation, and paths |
+| `validation_summary.json` | Frozen Phase 2 commit, contract result, counts, source/figure/table hashes, and environment |
+| `README.md` | Reading and verification guide |
+
+Observation levels are explicit: field, farm group, and weather grid. Crop
+history is 2019-2023 and weather is 2021-2025; the overlap is 2021-2023. The
+findings state the purposive selection, the 30-field sample, and the five shared
+POWER cells up front.
+
+The builder refuses to run if any approved figure or table hash differs from the
+frozen Phase 2 snapshot. The verifier is read-only and checks hashes, row counts,
+composition closure, transition accounting, metric traceability, finding
+traceability, and Phase 2 commit ancestry.
 
 ## Running
 
@@ -247,6 +280,16 @@ Useful options:
 - `--data-root /path` overrides `DATA_PIPELINE_DATA_ROOT`.
 - `--profile /path/to/profile.json` runs another farm profile.
 
+Build and verify the synthesis without re-rendering figures:
+
+```bash
+python my-farm-advisor/eda/eda-field-comparison/scripts/build_synthesis.py --profile assignment2
+python my-farm-advisor/eda/eda-field-comparison/scripts/verify_outputs.py --profile assignment2
+```
+
+`build_synthesis.py` writes only under `<profile>/synthesis/`. `verify_outputs.py`
+runs 19 read-only check groups and exits non-zero on any mismatch.
+
 The module requires `pandas`, `numpy`, `matplotlib`, `geopandas`, `shapely`, and
 `pyproj`. The runtime virtual environment already provides them.
 
@@ -264,6 +307,14 @@ prints 93 checks for the Assignment 2 profile, the POWER-cell counts, and the
 artifact paths. The Phase 2 checks add field-area geometry agreement, CSB
 selection consistency, crop-composition closure, transition counts, physical
 weather ranges, exact POWER-cell counts, and monthly/cell-year aggregation counts.
+
+Phase 3 adds a read-only verifier with 19 check groups: approved figure hashes,
+approved table hashes, CSV row counts, A1 field invariants, A2 county provenance,
+A3 selection invariants, B1 crop-history structure, B2 composition closure, B3
+transition accounting, C1/C2/C3 aggregation structure, synthesis outputs, metric
+traceability, figure-index paths, finding traceability, validation-summary
+consistency, 43 source-input hashes, and Phase 2 commit ancestry. It never
+regenerates figures or writes files.
 
 ## Interpretive limits
 
@@ -303,7 +354,8 @@ weather ranges, exact POWER-cell counts, and monthly/cell-year aggregation count
 
 - Soil analysis of any kind.
 - Yield, management, or input analysis.
-- Dashboards, HTML, Markdown, PDF, or narrative report generation.
+- Dashboards, HTML, PDF, slide decks, or presentation-style report generation.
+  Phase 3 produces only the short Markdown synthesis described above.
 - 2024/2025 crop history.
 - Field-level weather inference that treats fields as independent replicates.
 - Any write to the runtime grower/farm source tree.
@@ -335,3 +387,18 @@ weather ranges, exact POWER-cell counts, and monthly/cell-year aggregation count
   300 monthly cell-year rows, 25 cell-years, 15 farm-years).
 - `run_manifest.json` lists all checks as passed and records the five cells.
 - No file under `growers/` changed.
+
+### Phase 3 synthesis
+
+- `key_findings.md` is understandable without technical background and labels
+  every finding as field level, farm-group level, or weather-grid level.
+- Each finding includes agricultural context, a figure reference, and a
+  traceability line whose metric IDs exist in `key_metrics.csv`.
+- The findings keep the 2019-2023 crop window separate from the 2021-2025 weather
+  window, and they restate the purposive selection, small sample, and five shared
+  POWER cells.
+- `key_metrics.csv` rows resolve to an existing source table and source columns.
+- `figure_index.csv` paths exist, and `validation_summary.json` records the frozen
+  Phase 2 commit, 93 contract checks, and matching hashes.
+- `verify_outputs.py` passes all 19 check groups without changing any figure,
+  table, manifest, or source input.

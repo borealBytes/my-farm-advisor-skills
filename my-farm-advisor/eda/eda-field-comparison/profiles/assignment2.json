@@ -1,0 +1,77 @@
+{
+  "profile": "assignment2",
+  "description": "Assignment 2: 3 growers, 3 farms, 30 fields, boundaries + CDL 2019-2023 + NASA POWER weather 2021-2025.",
+  "expected": {
+    "farm_count": 3,
+    "fields_per_farm": 10,
+    "crop_mix": {
+      "Corn": 5,
+      "Soybeans": 5
+    },
+    "cdl_years": [
+      2019,
+      2020,
+      2021,
+      2022,
+      2023
+    ],
+    "weather_start": "2021-01-01",
+    "weather_end": "2025-12-31",
+    "weather_rows_per_field": 1826,
+    "county_layer": {
+      "source_name": "census-tiger-line",
+      "vintage": "2025"
+    }
+  },
+  "farms": [
+    {
+      "key": "il",
+      "grower": "il-dekalb-grower",
+      "farm": "dekalb-north-farm",
+      "table_prefix": "dekalb_north",
+      "label": "IL · DeKalb",
+      "state": "IL",
+      "county": "DeKalb",
+      "county_fips": "17037",
+      "utm_epsg": 32616,
+      "color": "#2C7FB8"
+    },
+    {
+      "key": "ia",
+      "grower": "ia-story-grower",
+      "farm": "story-east-farm",
+      "table_prefix": "story_east",
+      "label": "IA · Story",
+      "state": "IA",
+      "county": "Story",
+      "county_fips": "19169",
+      "utm_epsg": 32615,
+      "color": "#D95F02"
+    },
+    {
+      "key": "ne",
+      "grower": "ne-hamilton-grower",
+      "farm": "hamilton-east-farm",
+      "table_prefix": "hamilton_east",
+      "label": "NE · Hamilton",
+      "state": "NE",
+      "county": "Hamilton",
+      "county_fips": "31081",
+      "utm_epsg": 32614,
+      "color": "#7570B3"
+    }
+  ],
+  "limitations": [
+    "The 30 fields are a purposive sample: 5 Corn + 5 Soybeans per farm, minimum 40 ha, in-county, non-overlapping, and spaced at least 1 km apart. They do not represent the county or state field population.",
+    "The 5+5 crop mix is fixed by the selection design, so crop comparisons are balanced by construction and cannot estimate crop prevalence.",
+    "Only three farms in three states are present. State, county, climate, farm size, and management are confounded; no farm-level inference is possible.",
+    "Weather is sampled at NASA POWER 0.5 x 0.625 degree grid cells. IL has 1 cell, IA has 2, and NE has 2, so weather replication is 5 cells rather than 30 fields. Fields in one cell share an identical daily series.",
+    "CDL tables cover 2019-2023 for all farms. Nebraska has no 2024/2025 CDL raster, and no farm has tabular CDL beyond 2023; no 2024/2025 crop history is used.",
+    "Weather covers 2021-2025 while CDL covers 2019-2023, so the joint crop-weather window is 2021-2023. No joint crop-weather model is produced in Phase 1.",
+    "CDL composition includes 0-5.7 percent unmapped or No Data pixels, and dominant-class shares include edge and minor classes. CDL is a classification product, not ground truth.",
+    "The boundary crop label comes from USDA CSB and matches the 2023 CDL dominant class on all 30 fields. It is not a 2024 observation.",
+    "County outlines come from the local Census TIGER 2025 layer and are used only for visual context. They are not a farm boundary or management source.",
+    "No yield, management, input, or soil data are present. No performance, practice, or soil-driven claim is supported.",
+    "CDL rotation outlooks and predicted next crops are heuristics. They are not observed outcomes and are not plotted."
+  ]
+}

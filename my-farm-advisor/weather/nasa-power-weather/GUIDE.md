@@ -425,7 +425,37 @@ Common base temperatures:
 - Missing values from the API and Zarr stores are normalized from `-999.0` to `None`/`NaN`
 - Data availability is typically 1981-present with ~2-month lag
 - The `AG` community includes bias-corrected precipitation (`PRECTOTCORR`)
-- For sub-daily data, use the `temporal/hourly` endpoint instead
+## Hourly data (HOURLY)
+
+For sub-daily variables — especially **wind gusts** — the daily products
+understate: NASA POWER daily wind is a daily mean, so peak gusts are invisible
+(measured on G2F stations, 2026: hourly WS10M max 12.65 m/s = 28.3 mi/h vs
+daily-mean max 11.35 m/s = 25.4 mi/h). The hourly endpoint is the same shape
+as daily:
+
+```
+GET https://power.larc.nasa.gov/api/temporal/hourly/point
+    ?parameters=WS10M,WS50M,T2M,RH2M,PRECTOTCORR
+    &community=AG&latitude=..&longitude=..&start=YYYYMMDD&end=YYYYMMDD
+    &format=JSON&timeZone=LOCAL
+```
+
+- `timeZone=LOCAL` returns station-local hours (matches farm intuition; UTC
+  is the default — set it explicitly either way and record which you used).
+- Wind at hourly resolution is **WS10M / WS50M** — there is no hourly WS2M.
+  Use WS50M for storm/persistence signal (boundary-layer, smoother), WS10M
+  for canopy-level gust proxies.
+- Keep requests to one site-year window each (Mar 15–Nov 15 covers a corn
+  season with margin); ~6 k hours/request, ~1 s each. 4-way parallel +
+  retries is polite and fast. `-999.0` = missing, same as daily.
+- Store **parquet per (site,year)** + a JSON provenance sidecar (endpoint,
+  parameters, timeZone, lat/lon, window, fetched_at). POWER is a fixed
+  hindcast (MERRA-2/agCAMS) — cache forever, never re-fetch unless `--force`.
+- Ready-made backfiller: `data-pipeline/scripts/fetch_power_hourly.py
+  --points points.csv` (columns `env,lat,lon,year`; one request per point,
+  idempotent by artifact, writes the layout above). Reference implementation
+  of gust channels from it: G2F `scripts/v90_hourly_gusts.py` (windowed
+  p99/count/max per trial-env, fold-safe).
 
 ## Output File Format
 

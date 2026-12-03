@@ -11,6 +11,10 @@ keyless WorldCereal default-model path for every other country):
 The best-available-data ladder and the keyless RDM regional-reference API
 (`scripts/ingest/download_rdm_reference.py`):
 [references/worldcereal-rdm.md](references/worldcereal-rdm.md).
+**Hourly weather backfill** (gust distribution the daily means hide; one
+request per site-year, parquet+sidecar per point, idempotent):
+`scripts/fetch_power_hourly.py --points points.csv` — endpoint, parameter and
+caching rules in [../weather/nasa-power-weather/GUIDE.md](../weather/nasa-power-weather/GUIDE.md) §Hourly data.
 - Field-scale maps (any figure drawing one field polygon) use the field-local
   UTM frame, origin-at-SW-corner axes and boxed north arrow, with optional
   viewport rotation — [references/field-map-frame.md](references/field-map-frame.md).

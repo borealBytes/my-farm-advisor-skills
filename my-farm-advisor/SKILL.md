@@ -124,6 +124,13 @@ This umbrella skill contains large supporting assets and examples. The nested fa
 - Never edit Python modules a running figure/ingest batch imports — parallel importers read the file
   mid-truncate and every worker dies with a phantom failure. Apply edits tmp-file + `mv` (atomic
   rename), or finish the batch first.
+- The pipeline's runtime bootstrap can **re-exec the entry script from a payload-synced source tree**
+  (`[bootstrap] Re-execing runtime source:` in the output). A hotpatch applied to only one copy of the
+  tree is then a lie: the outer patched process exits 0 at the re-exec boundary and the unpatched inner
+  copy does the real work and the real exit. Before trusting any hotpatch smoke test, grep for the
+  re-exec line and patch every tree it names — or re-vendor the payload instead of hot-copying.
+- In exit-code smoke checks, `echo rc=$?` after a pipeline reads the last pipe segment's status, not
+  the command's — capture `${PIPESTATUS[0]}` or run without pipes, or the test blesses a silent failure.
 - Long batch scripts must be idempotent with separable phases (ingest legs vs figure legs vs copy
   legs): an interrupted session kills background children mid-run, and scratch-dir logs are pruned
   after idle, so re-derive batch state from artifact mtimes, never from logs. Keep durable batch
@@ -134,9 +141,21 @@ This umbrella skill contains large supporting assets and examples. The nested fa
   data root, `--offline-fixtures --allow-synthetic-fixtures`) before mirror re-sync; serialized-field
   ordering, DictWriter, and multi-site journaling pitfalls in
   [references/offline-fixture-smoke.md](references/offline-fixture-smoke.md).
+- A published digest ships with the code path that computes it — a hash published as prose is a
+  claim, not a check. Every informal pipeline drifts on some undocumented degree of freedom: `./`
+  path prefix, trailing space from `printf "%s "` argument reuse, locale collation order vs bytewise
+  sort, root scope, git-OID vs content-sha256. Use `scripts/mirror_digest.py <root> --expect <hex>`
+  for any on-disk tree digest and recompute published constants by executing the shipped function,
+  never a reimplementation of its scheme description. Bless per-subtree constants (each rooted at
+  its own directory); a combined digest over a scratch dir assembled by `cp -r` smuggles in a
+  construction step and is informational only.
 
 ## Status communication
 
+- Project-status asks get a table: one row per task with an emoji checkbox status, a commit/artifact
+  column (cite SHAs, not prose claims), an issue→fix column, then an executive summary and the next
+  action. Claims a teammate's table makes about your own work get audited against repo bytes before
+  you endorse them.
 - Long-running commands (ingest sweeps, render batches, server-retry loops) are narrated as live
   background work, never silence: whenever a command is promoted to background or a multi-minute
   wait begins, send one line naming what is running and the next visible deliverable — the user

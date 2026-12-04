@@ -88,10 +88,14 @@ markers for season start, peak, and season end.
 
 - Read it as: how the season's heat lined up with when scenes were captured.
 
-**Greenness vs water** — NDVI against cumulative precipitation, complementing the heat panel.
+**Daily temperature** — the daily `T2M_MIN`–`T2M_MAX` band with the mean (`T2M`)
+line, showing the season's temperature envelope alongside the heat totals.
 
-**Season summary** — a text panel with field, county, area, crop, scene counts,
-phenology, and season water/heat.
+- Read it as: the spread between nightly lows and daytime highs through the season.
+
+**Season summary** — a text panel with field, county, area, the CDL crop label
+and its source table, the NDVI source pattern, scene counts, phenology, and
+season water/heat.
 
 ## Table Schemas
 
@@ -102,14 +106,23 @@ phenology, and season water/heat.
 `T2M_MIN`, `PRECTOTCORR`, `gdd`, `gdd_cum`, `precip_cum`.
 
 **`field_season_metrics.json`** — identity and context (`grower`, `farm`,
-`field_id`, `year`, `crop`, `county`, `state`, `area_ha`), `scene_counts`,
-`phenology`, `weather`, `gdd_base_c`, `season_window_doy`.
+`field_id`, `year`, `crop`, `county`, `state`, `area_ha`), `crop_source`
+(CDL join table and fallback summary paths with SHA-256), `scene_counts`,
+`ndvi_scenes` (per-raster sensor/date/path inventory), `phenology`, `weather`,
+`weather_source` (`daily_weather.csv` path), `weather_columns`, `gdd_base_c`,
+`season_window_doy`.
 
 ## Manifest
 
-`manifest.json` contains `action`, `params`, `inputs` (boundary and weather with
-SHA-256, plus the NDVI scene inventory), `artifacts`, `info`, `metrics`, and
-`caveats`.
+`manifest.json` contains `action`, `params`, and `inputs`:
+
+- `boundary` — farm boundary GeoJSON with SHA-256.
+- `weather` — the field's `daily_weather.csv` with SHA-256, day count, and column list.
+- `cdl_crop` — the CDL crop label (`Corn` for the reference field-year), the
+  `ndvi_year_crop_join.csv` table with SHA-256, and the yearly-summary fallback.
+- `ndvi_scenes` — the full per-raster inventory (sensor, date, DOY, path).
+
+It also carries `artifacts`, `info`, `metrics`, and `caveats`.
 
 ## Determinism
 

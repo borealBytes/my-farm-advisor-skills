@@ -24,7 +24,7 @@ The reference field-year is `il-1` 2023 (Corn), chosen for clean data coverage:
 - **Greenness vs heat**: NDVI against cumulative growing degree days.
 - **Water supply**: daily precipitation with a cumulative curve.
 - **Heat accumulation**: cumulative GDD with the NDVI scene dates marked.
-- **Greenness vs water**: NDVI against cumulative precipitation.
+- **Daily temperature**: daily min–max temperature band with the mean (`T2M`) line.
 - **Season summary**: crop, area, scene counts, phenology, season water and heat.
 
 ## Inputs
@@ -36,8 +36,16 @@ Read from `${DATA_PIPELINE_DATA_ROOT}/data-pipeline`, never downloaded here:
 - `growers/<grower>/farms/<farm>/fields/<field>/weather/daily_weather.csv`
 - `growers/<grower>/farms/<farm>/fields/<field>/derived/tables/ndvi_year_crop_join.csv`
 
-The generator hashes the boundary and weather files and records the scene
-inventory in the manifest.
+The generator records the three required provenance inputs in `manifest.json`:
+
+- **CDL crop** — the `il-1` 2023 label is **Corn**, read from
+  `derived/tables/ndvi_year_crop_join.csv` (fallback:
+  `derived/summaries/ndvi_yearly_summary.json`); the table path and SHA-256 are
+  recorded.
+- **Sentinel NDVI files** — the per-raster scene inventory (sensor, date, DOY,
+  path), 7 Sentinel-2 + 8 Landsat rasters for the reference field-year.
+- **`daily_weather.csv`** — path, SHA-256, day count, and column list
+  (`T2M`, `T2M_MAX`, `T2M_MIN`, `PRECTOTCORR`, plus solar/RH/wind).
 
 ## Outputs
 

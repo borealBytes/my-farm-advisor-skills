@@ -53,7 +53,7 @@ It is deliberately single-scope:
 | Within a field over time | the whole season, scene by scene |
 | Across fields within a grower | — (not this subskill) |
 | Across growers | — (not this subskill) |
-| NDVI vs weather | heat (cumulative GDD) and water (cumulative precip) |
+| NDVI vs weather | heat (cumulative GDD) and temperature (daily min/max/mean) |
 
 ## Runtime Contract
 

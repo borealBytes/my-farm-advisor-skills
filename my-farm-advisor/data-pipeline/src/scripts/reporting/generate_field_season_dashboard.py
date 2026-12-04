@@ -300,27 +300,21 @@ def _gdd_panel(ax, weather: pd.DataFrame, ndvi: pd.DataFrame, year: int) -> None
     _month_ticks(ax, year)
 
 
-def _ndvi_vs_water_panel(ax, ndvi: pd.DataFrame, precip_lookup: dict, year: int) -> None:
-    frame = ndvi.copy()
-    frame["precip_cum"] = frame["date"].map(lambda d: precip_lookup.get(d.date()))
-    frame = frame.dropna(subset=["precip_cum"])
-    if frame.empty:
+def _temperature_panel(ax, weather: pd.DataFrame, year: int) -> None:
+    """Daily temperature envelope: min-max band with the mean line."""
+    dates = weather["date"]
+    if not {"T2M_MIN", "T2M_MAX", "T2M"} <= set(weather.columns):
         ax.axis("off")
-        ax.set_title("NDVI vs precip (no weather)")
+        ax.set_title("Temperature (columns missing)")
         return
-    for sensor in SENSORS:
-        sub = frame[frame["sensor"] == sensor].sort_values("precip_cum")
-        if sub.empty:
-            continue
-        ax.scatter(sub["precip_cum"], sub["ndvi"], s=28, color=SENSOR_COLORS[sensor],
-                   edgecolor="white", linewidth=0.4, label=SENSOR_LABELS[sensor], zorder=3)
-    ordered = frame.sort_values("precip_cum")
-    ax.plot(ordered["precip_cum"], ordered["ndvi"], color="#555", lw=1, alpha=0.6)
-    ax.set_xlabel("Cumulative precipitation (mm)")
-    ax.set_ylabel("Mean NDVI")
-    ax.set_ylim(0, 1)
-    ax.set_title("Greenness vs water")
-    ax.legend(loc="lower right")
+    ax.fill_between(dates, weather["T2M_MIN"], weather["T2M_MAX"],
+                    color="#E8B33A", alpha=0.30, label="min–max range")
+    ax.plot(dates, weather["T2M"], color="#B5484A", lw=1.4, label="mean (T2M)")
+    ax.axhline(0.0, color="#777", lw=0.8, ls=":", alpha=0.7)
+    ax.set_ylabel("Temperature (°C)")
+    ax.set_title("Daily temperature")
+    ax.legend(loc="upper left")
+    _month_ticks(ax, year)
 
 
 def _metrics_panel(ax, info: dict, metrics: dict, weather_summary: dict) -> None:
@@ -335,8 +329,10 @@ def _metrics_panel(ax, info: dict, metrics: dict, weather_summary: dict) -> None
         row("County, state", info["county_state"]),
         row("Area", info["area"]),
         row(f"Crop ({info['year']})", info["crop"]),
+        row("CDL source", info["crop_source"]),
         "",
         row("Scenes (S/L)", info["scenes"]),
+        row("NDVI source", info["ndvi_source"]),
         row("Peak NDVI", info["peak"]),
         row("Season start (SOS)", info["sos"]),
         row("Season end (EOS)", info["eos"]),
@@ -353,14 +349,14 @@ def _metrics_panel(ax, info: dict, metrics: dict, weather_summary: dict) -> None
 
 
 def _build_dashboard(ndvi: pd.DataFrame, weather: pd.DataFrame, gdd_lookup: dict,
-                     precip_lookup: dict, metrics: dict, info: dict,
-                     weather_summary: dict, year: int, out: Path, dpi: int) -> str:
+                     metrics: dict, info: dict, weather_summary: dict,
+                     year: int, out: Path, dpi: int) -> str:
     fig, axes = plt.subplots(2, 3, figsize=(15.5, 8.6))
     _seasonal_ndvi_panel(axes[0, 0], ndvi, year, metrics)
     _ndvi_vs_gdd_panel(axes[0, 1], ndvi, gdd_lookup, year)
     _water_panel(axes[0, 2], weather, year)
     _gdd_panel(axes[1, 0], weather, ndvi, year)
-    _ndvi_vs_water_panel(axes[1, 1], ndvi, precip_lookup, year)
+    _temperature_panel(axes[1, 1], weather, year)
     _metrics_panel(axes[1, 2], info, metrics, weather_summary)
     fig.suptitle(
         f"{info['field_farm']} — {year} season dashboard "
@@ -413,11 +409,17 @@ def main(argv: list[str] | None = None) -> int:
     if not satellite_dir.is_dir():
         raise SystemExit(f"no satellite directory for {args.grower}/{farm_slug}/{field_id}")
 
-    scene_inventory: list[str] = []
+    scene_inventory: list[dict] = []
     obs_rows: list[dict] = []
     for sensor in sensors:
         for date, tif in scene_dates(satellite_dir, sensor, year):
-            scene_inventory.append(_rel(tif))
+            scene_inventory.append({
+                "sensor": sensor,
+                "sensor_label": SENSOR_LABELS[sensor],
+                "date": date.strftime("%Y-%m-%d"),
+                "doy": date.timetuple().tm_yday,
+                "path": _rel(tif),
+            })
             mean = read_ndvi_mean(tif)
             if mean is None or not np.isfinite(mean):
                 continue
@@ -451,7 +453,6 @@ def main(argv: list[str] | None = None) -> int:
     weather["gdd_cum"] = weather["gdd"].cumsum()
     weather["precip_cum"] = weather["PRECTOTCORR"].cumsum()
     gdd_lookup = dict(zip(weather["date"].dt.date, weather["gdd_cum"]))
-    precip_lookup = dict(zip(weather["date"].dt.date, weather["precip_cum"]))
 
     weather_doy = day_of_year(weather["date"])
     season = weather[(weather_doy >= SEASON_START_DOY) & (weather_doy <= SEASON_END_DOY)]
@@ -464,12 +465,13 @@ def main(argv: list[str] | None = None) -> int:
     }
 
     # ---- crop label & field context ----
-    crop_map = field_crop_map(
-        field_id,
-        field_summaries_dir(args.grower, farm_slug, field_id),
-        field_tables_dir(args.grower, farm_slug, field_id),
-    )
+    summary_dir = field_summaries_dir(args.grower, farm_slug, field_id)
+    table_dir = field_tables_dir(args.grower, farm_slug, field_id)
+    crop_map = field_crop_map(field_id, summary_dir, table_dir)
     crop = crop_map.get(year, "Unknown")
+    cdl_join = table_dir / "ndvi_year_crop_join.csv"
+    cdl_summary = summary_dir / "ndvi_yearly_summary.json"
+    cdl_used = cdl_join if cdl_join.exists() else (cdl_summary if cdl_summary.exists() else None)
 
     county = str(field_row.get("county_name") or field_row.get("county") or "?")
     state = str(field_row.get("state") or "?")
@@ -496,7 +498,9 @@ def main(argv: list[str] | None = None) -> int:
         "county_state": f"{county}, {state}",
         "area": area_text,
         "crop": crop if crop != "Unknown" else "Unknown (outside CDL window)",
+        "crop_source": cdl_used.name if cdl_used else "n/a",
         "scenes": f"{len(ndvi)} ({sensor_counts.get('sentinel', 0)}/{sensor_counts.get('landsat', 0)})",
+        "ndvi_source": f"satellite/*/{year}/*_ndvi.tif",
         "peak": f"{_fmt(metrics.get('peak_ndvi'))} ({_doy_date(metrics.get('peak_doy'))})",
         "sos": _doy_date(metrics.get("sos_doy")),
         "eos": _doy_date(metrics.get("eos_doy")),
@@ -508,7 +512,7 @@ def main(argv: list[str] | None = None) -> int:
     }
 
     # ---- outputs ----
-    _build_dashboard(ndvi, weather, gdd_lookup, precip_lookup, metrics, info,
+    _build_dashboard(ndvi, weather, gdd_lookup, metrics, info,
                      weather_summary, year, out_dir, args.dpi)
 
     ndvi_out = ndvi.copy()
@@ -528,12 +532,21 @@ def main(argv: list[str] | None = None) -> int:
         "field_id": field_id,
         "year": year,
         "crop": crop,
+        "crop_source": {
+            "path": _rel(cdl_used) if cdl_used else None,
+            "sha256": _sha256(cdl_used) if cdl_used else None,
+            "primary_table": _rel(cdl_join),
+            "fallback_summary": _rel(cdl_summary),
+        },
         "county": county,
         "state": state,
         "area_ha": area_ha,
         "scene_counts": sensor_counts,
+        "ndvi_scenes": scene_inventory,
         "phenology": metrics,
         "weather": weather_summary,
+        "weather_source": _rel(weather_path),
+        "weather_columns": list(weather.columns),
         "gdd_base_c": GDD_BASE_C,
         "season_window_doy": [SEASON_START_DOY, SEASON_END_DOY],
     }
@@ -556,7 +569,11 @@ def main(argv: list[str] | None = None) -> int:
         "inputs": [
             {"kind": "boundary", "path": _rel(boundary), "sha256": _sha256(boundary)},
             {"kind": "weather", "path": _rel(weather_path), "sha256": _sha256(weather_path),
-             "days": int(len(weather))},
+             "days": int(len(weather)), "columns": list(weather.columns)},
+            {"kind": "cdl_crop", "path": _rel(cdl_used) if cdl_used else None,
+             "sha256": _sha256(cdl_used) if cdl_used else None,
+             "crop_name": crop, "year": year,
+             "primary_table": _rel(cdl_join), "fallback_summary": _rel(cdl_summary)},
             {"kind": "ndvi_scenes", "count": len(scene_inventory), "scenes": scene_inventory},
         ],
         "artifacts": [{**a, "path": str(out_dir / a["file"])} for a in ARTIFACTS],

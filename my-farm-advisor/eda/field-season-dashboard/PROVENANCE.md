@@ -56,6 +56,18 @@ for NDVI scene discovery, NDVI means, phenology metrics, crop-label lookup, and
 daily weather/GDD. Those helpers were extracted from the NDVI phenology EDA for
 Assignment 3 and are the single home for the metric definitions.
 
+## Manifest input record
+
+`manifest.json` records the inputs the run actually used, so the field-year is
+self-describing:
+
+- **`cdl_crop`** — the CDL label (`Corn` for `il-1` 2023), the
+  `ndvi_year_crop_join.csv` path and SHA-256, and the yearly-summary fallback.
+- **`ndvi_scenes`** — a per-raster inventory (sensor, date, DOY, path); for
+  `il-1` 2023 this is 7 Sentinel-2 and 8 Landsat NDVI rasters.
+- **`weather`** — the `daily_weather.csv` path, SHA-256, day count, and column
+  list.
+
 ## Crop and sensor palette
 
 The shared palette (from `lib/ndvi_season.py`) maps named crops and sensors to

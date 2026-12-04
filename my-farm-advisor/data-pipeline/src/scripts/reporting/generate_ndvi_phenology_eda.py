@@ -50,7 +50,6 @@ import datetime as dt
 import hashlib
 import json
 import os
-import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -71,7 +70,6 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import rasterio
 from scipy import stats
 
 _SCRIPTS = Path(__file__).resolve().parents[1]
@@ -86,27 +84,21 @@ from paths import (  # noqa: E402
     field_summaries_dir,
     field_tables_dir,
 )
-
-SENSORS = ("sentinel", "landsat")
-SENSOR_LABELS = {"sentinel": "Sentinel-2", "landsat": "Landsat"}
-SENSOR_COLORS = {"sentinel": "#2E7D32", "landsat": "#B07A1E"}
-
-CROP_COLORS = {
-    "Corn": "#E8B33A",
-    "Soybeans": "#4E9F3D",
-    "Winter Wheat": "#D8B26A",
-    "Alfalfa": "#8E6BBE",
-    "Grass/Pasture": "#A3C585",
-    "Other": "#9E9E9E",
-    "Unknown": "#C9C9C9",
-}
-GROWER_COLORS = ["#1F4E79", "#2E8B57", "#B07A1E", "#7A4E9E", "#B5484A"]
-
-# Phenology thresholds (relative to a field-year's own amplitude).
-GREENUP_FRACTION = 0.20   # crossing used for season start and end
-MIN_AMPLITUDE = 0.10      # a season must span at least this much NDVI
-MIN_OBSERVATIONS = 4      # minimum scenes to derive metrics for a field-year
-DATE_RE = re.compile(r"(\d{8})")
+from ndvi_season import (  # noqa: E402
+    GREENUP_FRACTION,
+    GROWER_COLORS,
+    MIN_AMPLITUDE,
+    MIN_OBSERVATIONS,
+    SENSOR_COLORS,
+    SENSOR_LABELS,
+    SENSORS,
+    crop_color,
+    day_of_year,
+    derive_phenology,
+    field_crop_map,
+    read_ndvi_mean,
+    scene_dates,
+)
 
 ARTIFACTS: list[dict[str, str]] = [
     {"file": "fig_ndvi_seasonal_curves.png", "category": "phenology", "axis": "within a field over time; across fields; across growers"},
@@ -172,15 +164,6 @@ def _rel(path: Path) -> str:
         return str(path)
 
 
-def _crop_color(name: str) -> str:
-    return CROP_COLORS.get(name, CROP_COLORS["Other"])
-
-
-def _day_of_year(values: pd.Series) -> pd.Series:
-    accessor = pd.to_datetime(values).dt
-    return accessor.day_of_year if hasattr(accessor, "day_of_year") else accessor.dayofyear
-
-
 # --------------------------------------------------------------------------- #
 # discovery
 # --------------------------------------------------------------------------- #
@@ -217,125 +200,6 @@ def _discover_farms(growers: list[str] | None) -> tuple[list[FarmSpec], list[str
     return specs, warnings
 
 
-def _field_crop_map(
-    grower: str, farm: str, field_id: str, summary_dir: Path, table_dir: Path
-) -> dict[int, str]:
-    """Map year -> CDL crop name for a field, from the pipeline's NDVI join."""
-    result: dict[int, str] = {}
-    join = table_dir / "ndvi_year_crop_join.csv"
-    if join.exists():
-        frame = pd.read_csv(join)
-        for _, row in frame.iterrows():
-            if str(row.get("field_id")) != str(field_id):
-                continue
-            year = int(row["year"])
-            crop = str(row.get("crop_name") or "Unknown")
-            crop = "Unknown" if crop.lower() in ("", "nan", "none") else crop
-            result[year] = crop
-    if result:
-        return result
-    summary = summary_dir / "ndvi_yearly_summary.json"
-    if summary.exists():
-        payload = json.loads(summary.read_text(encoding="utf-8"))
-        for entry in payload.get("years", []):
-            crop = str(entry.get("crop_name") or "Unknown")
-            crop = "Unknown" if crop.lower() in ("", "nan", "none") else crop
-            result[int(entry["year"])] = crop
-    return result
-
-
-def _scene_dates(satellite_dir: Path, sensor: str, year: int) -> list[tuple[dt.date, Path]]:
-    """Return (date, ndvi_tif) pairs for a sensor/year, sorted by date."""
-    year_dir = satellite_dir / sensor / str(year)
-    if not year_dir.is_dir():
-        return []
-    found: list[tuple[dt.date, Path]] = []
-    for scene_dir in sorted(path for path in year_dir.iterdir() if path.is_dir()):
-        tif = scene_dir / f"{scene_dir.name}_ndvi.tif"
-        if not tif.exists():
-            matches = sorted(scene_dir.glob("*_ndvi.tif"))
-            if not matches:
-                continue
-            tif = matches[0]
-        match = DATE_RE.search(scene_dir.name)
-        if not match:
-            continue
-        try:
-            date = dt.datetime.strptime(match.group(1), "%Y%m%d").date()
-        except ValueError:
-            continue
-        found.append((date, tif))
-    found.sort(key=lambda item: item[0])
-    return found
-
-
-def _read_ndvi_mean(tif: Path) -> float | None:
-    with rasterio.open(tif) as ds:
-        array = ds.read(1, masked=True)
-        if array.count() == 0:
-            return None
-        return float(np.ma.mean(array))
-
-
-# --------------------------------------------------------------------------- #
-# phenology metrics
-# --------------------------------------------------------------------------- #
-
-
-def _phenology(dates: list[dt.date], values: list[float]) -> dict | None:
-    if len(dates) < MIN_OBSERVATIONS:
-        return None
-    order = np.argsort([d.toordinal() for d in dates])
-    x = np.array([dates[i].toordinal() for i in order], dtype=float)
-    y = np.array([values[i] for i in order], dtype=float)
-    if not np.isfinite(y).all():
-        return None
-
-    base = float(np.percentile(y, 10))
-    peak_idx = int(np.argmax(y))
-    peak = float(y[peak_idx])
-    amplitude = peak - base
-    if amplitude < MIN_AMPLITUDE:
-        return None
-    threshold = base + GREENUP_FRACTION * amplitude
-
-    sos_idx = None
-    for i in range(peak_idx + 1):
-        if y[i] >= threshold:
-            sos_idx = i
-            break
-    eos_idx = None
-    for j in range(len(y) - 1, peak_idx - 1, -1):
-        if y[j] >= threshold:
-            eos_idx = j
-            break
-
-    sos_date = dt.date.fromordinal(int(x[sos_idx])) if sos_idx is not None else None
-    eos_date = dt.date.fromordinal(int(x[eos_idx])) if eos_idx is not None else None
-    season_length = (
-        (eos_date - sos_date).days if sos_date and eos_date else None
-    )
-
-    if sos_idx is not None and eos_idx is not None and eos_idx > sos_idx:
-        span = slice(sos_idx, eos_idx + 1)
-        integrator = getattr(np, "trapezoid", getattr(np, "trapz", None))
-        integrated = float(integrator(y[span], x[span]))
-    else:
-        integrated = None
-
-    return {
-        "n_obs": int(len(y)),
-        "base_ndvi": round(base, 4),
-        "peak_ndvi": round(peak, 4),
-        "peak_doy": int(dt.date.fromordinal(int(x[peak_idx])).timetuple().tm_yday),
-        "sos_doy": int(sos_date.timetuple().tm_yday) if sos_date else None,
-        "eos_doy": int(eos_date.timetuple().tm_yday) if eos_date else None,
-        "season_length_days": season_length,
-        "amplitude": round(amplitude, 4),
-        "integrated_ndvi": round(integrated, 2) if integrated is not None else None,
-    }
-
-
 # --------------------------------------------------------------------------- #
 # figures
 # --------------------------------------------------------------------------- #
@@ -345,7 +209,7 @@ def _mean_curve_by_crop(series: pd.DataFrame) -> pd.DataFrame:
     known = series[series["crop"].isin(["Corn", "Soybeans"])].copy()
     if known.empty:
         return known
-    known["doy"] = _day_of_year(known["date"])
+    known["doy"] = day_of_year(known["date"])
     # Bin day-of-year so sparse per-year scenes average into a readable curve,
     # then average sensors per (field, year, bin), then across fields.
     known["doy_bin"] = (known["doy"] // 10) * 10 + 5
@@ -370,8 +234,8 @@ def fig_seasonal_curves(series: pd.DataFrame, out: Path, dpi: int) -> str:
         mid = grouped.mean()
         lo = grouped.quantile(0.25)
         hi = grouped.quantile(0.75)
-        ax.fill_between(mid.index, lo, hi, color=_crop_color(crop), alpha=0.25)
-        ax.plot(mid.index, mid.values, color=_crop_color(crop), lw=2)
+        ax.fill_between(mid.index, lo, hi, color=crop_color(crop), alpha=0.25)
+        ax.plot(mid.index, mid.values, color=crop_color(crop), lw=2)
         ax.set_title(f"{crop} ({subset['field_id'].nunique()} fields, "
                      f"{subset['year'].nunique()} years)")
         ax.set_xlabel("Day of year")
@@ -421,12 +285,12 @@ def fig_corn_vs_soybean(metrics: pd.DataFrame, out: Path, dpi: int) -> str:
     _strip_box(axes[0],
                [("Corn", corn["peak_ndvi"].dropna().to_numpy()),
                 ("Soybeans", soy["peak_ndvi"].dropna().to_numpy())],
-               [_crop_color("Corn"), _crop_color("Soybeans")], "Peak NDVI")
+               [crop_color("Corn"), crop_color("Soybeans")], "Peak NDVI")
     axes[0].set_title("Peak NDVI")
     _strip_box(axes[1],
                [("Corn", corn["integrated_ndvi"].dropna().to_numpy()),
                 ("Soybeans", soy["integrated_ndvi"].dropna().to_numpy())],
-               [_crop_color("Corn"), _crop_color("Soybeans")], "Integrated NDVI (NDVI·days)")
+               [crop_color("Corn"), crop_color("Soybeans")], "Integrated NDVI (NDVI·days)")
     axes[1].set_title("Integrated NDVI")
     fig.suptitle("Corn vs soybean years", y=1.02)
     return _save(fig, out / "fig_ndvi_corn_vs_soybean.png", dpi)
@@ -444,7 +308,7 @@ def _fig_by_crop(metrics: pd.DataFrame, column: str, ylabel: str, title: str,
             (crop, sub.loc[sub["crop"] == crop, column].dropna().to_numpy())
             for crop in ("Corn", "Soybeans")
         ]
-        _strip_box(ax, groups, [_crop_color("Corn"), _crop_color("Soybeans")], ylabel)
+        _strip_box(ax, groups, [crop_color("Corn"), crop_color("Soybeans")], ylabel)
         ax.set_title(grower["label"])
     fig.suptitle(title, y=1.02)
     return _save(fig, out / filename, dpi)
@@ -458,7 +322,7 @@ def fig_field_small_multiples(series: pd.DataFrame, out: Path, dpi: int) -> str:
     axes = np.atleast_2d(axes)
     for ax, field_id in zip(axes.ravel(), fields):
         sub = series[series["field_id"] == field_id].copy()
-        sub["doy"] = _day_of_year(sub["date"])
+        sub["doy"] = day_of_year(sub["date"])
         for sensor, color in SENSOR_COLORS.items():
             s = sub[sub["sensor"] == sensor]
             if s.empty:
@@ -598,8 +462,8 @@ def main(argv: list[str] | None = None) -> int:
             if not satellite_dir.is_dir():
                 continue
             field_has_any = False
-            crop_map = _field_crop_map(
-                spec.grower_slug, spec.farm_slug, field_id,
+            crop_map = field_crop_map(
+                field_id,
                 field_summaries_dir(spec.grower_slug, spec.farm_slug, field_id),
                 field_tables_dir(spec.grower_slug, spec.farm_slug, field_id),
             )
@@ -608,8 +472,8 @@ def main(argv: list[str] | None = None) -> int:
                 per_sensor: dict[str, list[tuple[dt.date, float]]] = {}
                 for sensor in sensors:
                     values: list[tuple[dt.date, float]] = []
-                    for date, tif in _scene_dates(satellite_dir, sensor, year):
-                        mean = _read_ndvi_mean(tif)
+                    for date, tif in scene_dates(satellite_dir, sensor, year):
+                        mean = read_ndvi_mean(tif)
                         if mean is None or not np.isfinite(mean):
                             continue
                         values.append((date, mean))
@@ -634,7 +498,7 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 if not pooled:
                     continue
-                metrics = _phenology([d for d, _ in pooled], [v for _, v in pooled])
+                metrics = derive_phenology([d for d, _ in pooled], [v for _, v in pooled])
                 if metrics is None:
                     continue
                 metric_rows.append({

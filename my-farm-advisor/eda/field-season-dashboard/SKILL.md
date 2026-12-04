@@ -78,6 +78,9 @@ ${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/field-season-dashboard/output/<run-
 ```
 
 The reference run is `--grower il-grower --field il-1 --year 2023 --run-name assignment-3`.
+It writes a six-panel dashboard PNG with event callouts, a daily aligned
+weather+NDVI table, per-scene NDVI and daily weather tables, a metrics JSON
+(phenology, season water/heat, notable events), and a manifest.
 Outputs are runtime artifacts and must not be committed.
 
 ## Command

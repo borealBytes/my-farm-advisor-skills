@@ -68,6 +68,16 @@ self-describing:
 - **`weather`** — the `daily_weather.csv` path, SHA-256, day count, and column
   list.
 
+## Event detection
+
+Notable events are derived, not downloaded: heavy rain (`PRECTOTCORR` ≥ 20 mm),
+hot days (`T2M_MAX` ≥ 35 °C, in-season fallback ≥ 33 °C), cold spells
+(≥ 3 days `T2M_MIN` ≤ 0 °C), NDVI dips (pooled local minimum ≥ 0.10 below both
+neighbours), and rapid green-up (ΔNDVI ≥ 0.20 within ≤ 14 days). Thresholds are
+recorded in `event_thresholds`. NDVI is pooled by date so same-day sensors are
+averaged, and a rapid-change callout that spans a sensor switch is flagged as
+`(sensor change)` rather than treated as canopy change.
+
 ## Crop and sensor palette
 
 The shared palette (from `lib/ndvi_season.py`) maps named crops and sensors to

@@ -72,7 +72,8 @@ Weather summaries use a fixed base of 10 °C and an April–September season win
 ## Panel Catalogue
 
 **Seasonal NDVI** — per-scene NDVI by sensor and date, the pooled series, and
-markers for season start, peak, and season end.
+markers for season start, peak, and season end. NDVI dips and the strongest
+green-up are called out.
 
 - Reference: peak 0.868 on Aug 16; season start Jun 20; season end Oct 3.
 
@@ -80,7 +81,8 @@ markers for season start, peak, and season end.
 
 - Read it as: greenness rises with accumulated heat, then falls as the canopy senesces.
 
-**Water supply** — daily precipitation bars with a cumulative line.
+**Water supply** — daily precipitation bars with a cumulative line; the heaviest
+rain events are called out.
 
 - Reference: 417 mm April–September (859 mm annual).
 
@@ -89,7 +91,8 @@ markers for season start, peak, and season end.
 - Read it as: how the season's heat lined up with when scenes were captured.
 
 **Daily temperature** — the daily `T2M_MIN`–`T2M_MAX` band with the mean (`T2M`)
-line, showing the season's temperature envelope alongside the heat totals.
+line, showing the season's temperature envelope alongside the heat totals. The
+hottest day and the longest cold spell are called out.
 
 - Read it as: the spread between nightly lows and daytime highs through the season.
 
@@ -97,7 +100,29 @@ line, showing the season's temperature envelope alongside the heat totals.
 and its source table, the NDVI source pattern, scene counts, phenology, and
 season water/heat.
 
+## Notable Events
+
+After aligning NDVI and weather on the shared daily axis, the generator detects
+and annotates notable events. Full lists (up to 3 per category) go into the
+metrics JSON and manifest; the figure shows a readable subset.
+
+| Category | Rule | Reference hits |
+| --- | --- | --- |
+| Heavy rain | daily `PRECTOTCORR` ≥ 20 mm | 7 days; Aug 5 (51 mm), Feb 22 (39 mm), Mar 3 (37 mm) |
+| Hot day | `T2M_MAX` ≥ 35 °C; falls back to in-season ≥ 33 °C when fewer than 3 exceed the high bar | Jul 27 (37 °C), Jul 28 (36 °C), Jul 26 (35 °C) |
+| Cold spell | ≥ 3 consecutive days with `T2M_MIN` ≤ 0 °C | Feb 3 (33 d, min −16 °C) |
+| NDVI dip | pooled-by-date local minimum ≥ 0.10 below both neighbours | May 10, Aug 28, Oct 2 |
+| Rapid green-up | consecutive pooled dates ≤ 14 days apart with ΔNDVI ≥ 0.20 | Jun 20, Jul 23, Sep 1 |
+
+NDVI is pooled by date (same-day sensors averaged). A rapid-change callout that
+spans a sensor switch carries a `(sensor change)` note, because Sentinel-2 and
+Landsat absolute levels differ; it is not presented as pure canopy change.
+
 ## Table Schemas
+
+**`field_season_aligned.csv`** — `date`, `T2M`, `T2M_MAX`, `T2M_MIN`,
+`PRECTOTCORR`, `gdd`, `gdd_cum`, `precip_cum`, `ndvi_scene` (the mean of any
+same-day scenes; empty on days without a scene). One row per day of the year.
 
 **`field_season_ndvi.csv`** — `grower`, `farm`, `field_id`, `year`, `date`,
 `doy`, `sensor`, `ndvi`.
@@ -108,8 +133,9 @@ season water/heat.
 **`field_season_metrics.json`** — identity and context (`grower`, `farm`,
 `field_id`, `year`, `crop`, `county`, `state`, `area_ha`), `crop_source`
 (CDL join table and fallback summary paths with SHA-256), `scene_counts`,
-`ndvi_scenes` (per-raster sensor/date/path inventory), `phenology`, `weather`,
-`weather_source` (`daily_weather.csv` path), `weather_columns`, `gdd_base_c`,
+`ndvi_scenes` (per-raster sensor/date/path inventory), `phenology`, `events`
+(rain/hot/cool/dip/rise), `event_thresholds`, `weather`, `weather_source`
+(`daily_weather.csv` path), `weather_columns`, `gdd_base_c`,
 `season_window_doy`.
 
 ## Manifest
@@ -122,7 +148,8 @@ season water/heat.
   `ndvi_year_crop_join.csv` table with SHA-256, and the yearly-summary fallback.
 - `ndvi_scenes` — the full per-raster inventory (sensor, date, DOY, path).
 
-It also carries `artifacts`, `info`, `metrics`, and `caveats`.
+It also carries `artifacts`, `info`, `metrics`, `events`, `event_thresholds`,
+and `caveats`.
 
 ## Determinism
 

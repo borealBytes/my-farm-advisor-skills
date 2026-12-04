@@ -42,8 +42,10 @@ lockstep. A change to a helper must keep both generators' outputs deterministic.
 
 Every panel and table must show what the data supports. Label sparse sampling and
 gaps ("about a 30-day May–June gap on the reference field-year") rather than
-smoothing them over. Do not describe cross-field or cross-year differences here;
-this subskill is single-scope.
+smoothing them over. Call out detected heavy rain, hot days, cold spells, NDVI
+dips, and rapid green-up; never present a cross-sensor rapid change as pure
+canopy change. Do not describe cross-field or cross-year differences here; this
+subskill is single-scope.
 
 ## Output policy
 
@@ -56,7 +58,7 @@ this subskill is single-scope.
 
 - `python3 -m py_compile data-pipeline/src/scripts/reporting/generate_field_season_dashboard.py`
 - `python3 -m py_compile data-pipeline/src/scripts/lib/ndvi_season.py`
-- A runtime run that produces all 5 artifacts.
+- A runtime run that produces all 6 artifacts (PNG, aligned CSV, NDVI CSV, weather CSV, metrics JSON, manifest).
 - A repeat run compared by SHA-256 for determinism.
 - `./scripts/validate.sh` from the repository root after documentation changes.
 

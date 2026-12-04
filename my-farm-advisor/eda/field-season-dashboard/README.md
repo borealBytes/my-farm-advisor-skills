@@ -26,6 +26,7 @@ The reference field-year is `il-1` 2023 (Corn), chosen for clean data coverage:
 - **Heat accumulation**: cumulative GDD with the NDVI scene dates marked.
 - **Daily temperature**: daily min–max temperature band with the mean (`T2M`) line.
 - **Season summary**: crop, area, scene counts, phenology, season water and heat.
+- **Notable events**: heavy rain, hot days, cold spells, NDVI dips, and rapid green-up are detected and called out on the panels (full list in the metrics JSON).
 
 ## Inputs
 
@@ -55,11 +56,12 @@ ${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/field-season-dashboard/output/<run-
 
 | Artifact | Kind | Story |
 | --- | --- | --- |
-| `field_season_dashboard.png` | figure | The six-panel NDVI-plus-weather page. |
+| `field_season_dashboard.png` | figure | The six-panel NDVI-plus-weather page with event callouts. |
+| `field_season_aligned.csv` | table | Daily weather on the field-year date axis, with scene NDVI where present. |
 | `field_season_ndvi.csv` | table | Per-scene NDVI observations for the field-year, by sensor. |
 | `field_season_weather.csv` | table | Daily weather with daily and cumulative GDD and precipitation. |
-| `field_season_metrics.json` | table | Derived phenology metrics and season water/heat totals. |
-| `manifest.json` | manifest | Parameters, hashed inputs, scene inventory, artifacts, metrics, caveats. |
+| `field_season_metrics.json` | table | Derived phenology metrics, season water/heat totals, and notable events. |
+| `manifest.json` | manifest | Parameters, hashed inputs, scene inventory, artifacts, metrics, events, caveats. |
 
 All outputs are runtime artifacts and stay out of Git.
 
@@ -70,6 +72,7 @@ All outputs are runtime artifacts and stay out of Git.
 - **Water**: 417 mm April–September precipitation (859 mm annual).
 - **Heat**: 1,828 °C-day April–September GDD (1,985 annual), base 10 °C.
 - **Coverage**: 15 scenes; both sensors through the season, with a ~30-day May–June gap to label rather than smooth.
+- **Notable events (detected)**: heavy rain Aug 5 (51 mm), Feb 22 (39 mm), Mar 3 (37 mm); hot days Jul 27 (37 °C), Jul 28 (36 °C), Jul 26 (35 °C); cold spell Feb 3 (33 d, min −16 °C); NDVI dips May 10 (0.13), Aug 28 (0.53), Oct 2 (0.17); green-up Jun 20 (+0.31 / 11 d, flagged as a sensor change).
 
 ## Usage
 
@@ -91,7 +94,7 @@ peak NDVI, and output directory. It fails if any listed artifact is missing.
 
 ```bash
 OUT="${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/field-season-dashboard/output/assignment-3"
-ls -1 "$OUT" | wc -l          # 5 files: 1 PNG + 2 CSV + 1 metrics JSON + manifest.json
+ls -1 "$OUT" | wc -l          # 6 files: 1 PNG + 3 CSV + 1 metrics JSON + manifest.json
 python3 -c "import json,sys; m=json.load(open(sys.argv[1])); print(m['info']['scenes'], m['metrics']['phenology']['peak_ndvi'])" "$OUT/manifest.json"
 ```
 

@@ -20,6 +20,7 @@ Outputs (one run under the EDA tree):
 
 ${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/field-season-dashboard/output/<run-name>/
   field_season_dashboard.png   six-panel NDVI + weather dashboard
+  field_season_four_panel.png  four core panels on one shared time axis
   field_season_aligned.csv     daily weather on one date axis with scene NDVI
   field_season_ndvi.csv        per-scene NDVI observations for the field-year
   field_season_weather.csv     daily weather with GDD and cumulative series
@@ -103,6 +104,8 @@ from ndvi_season import (  # noqa: E402
 ARTIFACTS: list[dict[str, str]] = [
     {"file": "field_season_dashboard.png", "kind": "figure",
      "story": "NDVI green-up, peak and senescence paired with the season's water, heat, and temperature, with notable events called out."},
+    {"file": "field_season_four_panel.png", "kind": "figure",
+     "story": "Focused four-panel view (NDVI, precipitation, temperature/extremes, cumulative GDD) on one shared growing-season time axis, with generated captions and event callouts."},
     {"file": "field_season_aligned.csv", "kind": "table",
      "story": "Daily weather aligned to the field-year date axis, with scene NDVI where present."},
     {"file": "field_season_ndvi.csv", "kind": "table",
@@ -186,11 +189,24 @@ def _season_xlim(ax, year: int, start_month: int = 3, end_month: int = 11) -> No
 
 
 def _callout(ax, date, y: float, text: str, up: bool = True, color: str = "#333") -> None:
-    """Attach a short boxed caption to a point, offset above or below."""
+    """Attach a short boxed caption to a point, offset above or below.
+
+    The caption flips its horizontal alignment near the axes edges so it stays
+    inside the panel instead of clipping.
+    """
     offset = 14 if up else -16
+    x0, x1 = ax.get_xlim()
+    x = mdates.date2num(date)
+    span = x1 - x0 or 1.0
+    if (x - x0) < 0.12 * span:
+        ha = "left"
+    elif (x1 - x) < 0.12 * span:
+        ha = "right"
+    else:
+        ha = "center"
     ax.annotate(
         text, (date, y), xytext=(0, offset), textcoords="offset points",
-        ha="center", va="bottom" if up else "top", fontsize=7, color=color,
+        ha=ha, va="bottom" if up else "top", fontsize=7, color=color,
         zorder=6,
         bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="#bbbbbb", lw=0.6, alpha=0.92),
         arrowprops=dict(arrowstyle="-", color="#999999", lw=0.6, shrinkA=0, shrinkB=2),
@@ -453,6 +469,72 @@ def _build_dashboard(ndvi: pd.DataFrame, weather: pd.DataFrame, gdd_lookup: dict
     return _save(fig, out / "field_season_dashboard.png", dpi)
 
 
+def _panel_title(ax, number: int, title: str, note: str) -> None:
+    """Numbered panel title with a short generated subtitle line."""
+    ax.set_title("")  # clear the reused panel's default centered title
+    ax.set_title(f"{number:02d} · {title}", loc="left", pad=20)
+    ax.text(0.0, 1.012, note, transform=ax.transAxes, ha="left", va="bottom",
+            fontsize=8.5, color="#666666")
+
+
+def _build_four_panel(ndvi: pd.DataFrame, weather: pd.DataFrame, gdd_lookup: dict,
+                      metrics: dict, info: dict, events: dict, coverage: dict,
+                      year: int, out: Path, dpi: int) -> str:
+    """Four-panel view on one shared growing-season time axis.
+
+    Panels, top to bottom: NDVI, precipitation, temperature/extremes, and
+    cumulative GDD. Each carries a numbered title, axis labels/units, a legend
+    where useful, event callouts, and a short generated caption; the panels share
+    one Mar 1 - Nov 30 x-axis so they can be read together.
+    """
+    fig, axes = plt.subplots(
+        4, 1, figsize=(12.5, 13.0), sharex=True,
+        gridspec_kw={"hspace": 0.38},
+    )
+
+    _seasonal_ndvi_panel(axes[0], ndvi, year, metrics, events, coverage)
+    _panel_title(
+        axes[0], 1, "NDVI greenness",
+        f"SOS {info['sos']} · peak {info['peak']} · EOS {info['eos']}; "
+        f"gaps shaded, dips and green-up called out",
+    )
+
+    _water_panel(axes[1], weather, year, events)
+    _panel_title(
+        axes[1], 2, "Precipitation",
+        "Daily bars with the cumulative season-to-date line; heaviest in-season rain called out",
+    )
+
+    _temperature_panel(axes[2], weather, year, events)
+    _panel_title(
+        axes[2], 3, "Temperature and extremes",
+        "Daily low–high envelope around the mean; hottest day and cold spells called out",
+    )
+
+    _gdd_panel(axes[3], weather, ndvi, year)
+    _panel_title(
+        axes[3], 4, "Cumulative GDD",
+        "Accumulated heat (base 10 °C); markers show the NDVI scene dates",
+    )
+
+    for ax in axes[:-1]:
+        ax.tick_params(labelbottom=False)
+    axes[-1].set_xlabel(f"Growing season {year} (Mar 1 – Nov 30)")
+
+    fig.suptitle(
+        f"{info['field_farm']} — {year} season dashboard ({info['county_state']})",
+        y=0.997, fontsize=14, fontweight="bold",
+    )
+    caption = (
+        f"{info['scenes']} scenes · peak {info['peak']} · "
+        f"{info['season_precip']} Apr–Sep precip · {info['season_gdd']} GDD · "
+        f"weather {info['coverage']} · largest NDVI gap {info['max_gap']}"
+    )
+    fig.text(0.5, 0.974, caption, ha="center", va="top", fontsize=9.5, color="#444444")
+    fig.tight_layout(rect=(0, 0, 1, 0.955))
+    return _save(fig, out / "field_season_four_panel.png", dpi)
+
+
 # --------------------------------------------------------------------------- #
 # main
 # --------------------------------------------------------------------------- #
@@ -612,6 +694,8 @@ def main(argv: list[str] | None = None) -> int:
     # ---- outputs ----
     _build_dashboard(ndvi, weather, gdd_lookup, metrics, info,
                      weather_summary, events, coverage, year, out_dir, args.dpi)
+    _build_four_panel(ndvi, weather, gdd_lookup, metrics, info,
+                      events, coverage, year, out_dir, args.dpi)
 
     aligned_out = aligned.copy()
     aligned_out["date"] = aligned_out["date"].dt.strftime("%Y-%m-%d")

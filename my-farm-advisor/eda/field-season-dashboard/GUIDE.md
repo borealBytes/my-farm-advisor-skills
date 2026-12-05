@@ -121,6 +121,22 @@ hottest day and the longest cold spell are called out.
 and its source table, the NDVI source pattern, scene counts, phenology, weather
 coverage, the largest NDVI gap, and season water/heat.
 
+### Focused four-panel figure
+
+`field_season_four_panel.png` is a second figure with the four core panels
+stacked on **one shared growing-season x-axis** (Mar 1 – Nov 30), top to bottom:
+
+| # | Panel | Y-axis / units | Legend | Callouts |
+| --- | --- | --- | --- | --- |
+| 01 | NDVI greenness | Mean NDVI (0–1) | Sentinel-2, Landsat, Peak | SOS/peak/EOS, dips, green-up, largest-gap shading |
+| 02 | Precipitation | Daily precip (mm) + Cumulative (mm) | Daily precip, Cumulative | heaviest in-season rain |
+| 03 | Temperature and extremes | Temperature (°C) | min–max range, mean (T2M) | hottest day, cold spell |
+| 04 | Cumulative GDD | Cumulative GDD (°C-day, base 10) | Cumulative GDD, NDVI scene | NDVI scene dates |
+
+Each panel carries a numbered title and a short generated subtitle; the figure
+carries a generated caption built from the run's own values. Month ticks appear
+on the bottom panel only, so the four share the axis.
+
 ## Notable Events
 
 After aligning NDVI and weather on the shared daily axis, the generator detects

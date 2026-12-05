@@ -29,6 +29,7 @@ The reference field-year is `il-1` 2023 (Corn), chosen for clean data coverage:
 - **Season summary**: crop, area, scene counts, phenology, coverage checks, season water and heat.
 - **Notable events**: heavy rain, hot days, cold spells, NDVI dips, and rapid green-up are detected within the growing-season window and called out on the panels (full list in the metrics JSON).
 - **Coverage checks**: weather days present/missing over the window and the NDVI scene gaps, with a `sparse` flag when the largest gap is 21+ days. The largest gap is shaded on the Seasonal NDVI panel.
+- **Focused four-panel view** (`field_season_four_panel.png`): NDVI, precipitation, temperature/extremes, and cumulative GDD stacked on one shared growing-season x-axis, each numbered (01–04) with a title, axis labels and units, a legend, event callouts, and a short generated caption; a generated figure caption summarizes the run.
 
 ## Inputs
 
@@ -59,6 +60,7 @@ ${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/field-season-dashboard/output/<run-
 | Artifact | Kind | Story |
 | --- | --- | --- |
 | `field_season_dashboard.png` | figure | The six-panel NDVI-plus-weather page with event callouts. |
+| `field_season_four_panel.png` | figure | Focused four-panel view (NDVI, precipitation, temperature/extremes, cumulative GDD) on one shared growing-season axis, with generated captions and callouts. |
 | `field_season_aligned.csv` | table | Daily weather on the field-year date axis, with scene NDVI where present. |
 | `field_season_ndvi.csv` | table | Per-scene NDVI observations for the field-year, by sensor. |
 | `field_season_weather.csv` | table | Daily weather with daily and cumulative GDD and precipitation. |
@@ -114,7 +116,7 @@ peak NDVI, and output directory. It fails if any listed artifact is missing.
 
 ```bash
 OUT="${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/field-season-dashboard/output/assignment-3"
-ls -1 "$OUT" | wc -l          # 6 files: 1 PNG + 3 CSV + 1 metrics JSON + manifest.json
+ls -1 "$OUT" | wc -l          # 7 files: 2 PNG + 3 CSV + 1 metrics JSON + manifest.json
 python3 -c "import json,sys; m=json.load(open(sys.argv[1])); print(m['info']['scenes'], m['metrics']['phenology']['peak_ndvi'])" "$OUT/manifest.json"
 ```
 

@@ -61,7 +61,7 @@ subskill is single-scope.
 
 - `python3 -m py_compile data-pipeline/src/scripts/reporting/generate_field_season_dashboard.py`
 - `python3 -m py_compile data-pipeline/src/scripts/lib/ndvi_season.py`
-- A runtime run that produces all 6 artifacts (PNG, aligned CSV, NDVI CSV, weather CSV, metrics JSON, manifest).
+- A runtime run that produces all 7 artifacts (2 PNG figures, aligned CSV, NDVI CSV, weather CSV, metrics JSON, manifest).
 - A repeat run compared by SHA-256 for determinism.
 - `./scripts/validate.sh` from the repository root after documentation changes.
 

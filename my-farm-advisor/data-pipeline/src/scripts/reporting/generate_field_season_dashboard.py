@@ -20,9 +20,10 @@ Outputs (one run under the EDA tree):
 
 ${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/field-season-dashboard/output/<run-name>/
   field_season_dashboard.png   six-panel NDVI + weather dashboard
+  field_season_aligned.csv     daily weather on one date axis with scene NDVI
   field_season_ndvi.csv        per-scene NDVI observations for the field-year
   field_season_weather.csv     daily weather with GDD and cumulative series
-  field_season_metrics.json    derived phenology and season totals
+  field_season_metrics.json    phenology, season totals, coverage, events
   manifest.json                params, hashed inputs, artifacts, metrics
 
 There is no HTML, dashboard framework, or multi-field comparison here by
@@ -77,23 +78,27 @@ from paths import (  # noqa: E402
     field_weather_path,
 )
 from ndvi_season import (  # noqa: E402
+    EVENT_THRESHOLDS,
     GDD_BASE_C,
     GREENUP_FRACTION,
+    GROWING_SEASON_END_DOY,
+    GROWING_SEASON_START_DOY,
+    SEASON_END_DOY,
+    SEASON_START_DOY,
     SENSORS,
     SENSOR_COLORS,
     SENSOR_LABELS,
-    derive_phenology,
+    align_ndvi_weather,
+    coverage_checks,
     day_of_year,
+    derive_phenology,
+    detect_events,
     field_crop_map,
     gdd_daily,
     read_daily_weather,
     read_ndvi_mean,
     scene_dates,
 )
-
-# Seasonal window for water and heat totals (April-September).
-SEASON_START_DOY = 91
-SEASON_END_DOY = 273
 
 ARTIFACTS: list[dict[str, str]] = [
     {"file": "field_season_dashboard.png", "kind": "figure",
@@ -105,7 +110,7 @@ ARTIFACTS: list[dict[str, str]] = [
     {"file": "field_season_weather.csv", "kind": "table",
      "story": "Daily weather with daily and cumulative GDD and precipitation."},
     {"file": "field_season_metrics.json", "kind": "table",
-     "story": "Derived phenology metrics, season water/heat totals, and notable events."},
+     "story": "Derived phenology metrics, season water/heat totals, coverage checks, and notable events."},
 ]
 
 CAVEATS = [
@@ -114,21 +119,9 @@ CAVEATS = [
     "Scenes are sparse (roughly monthly) and cloud-screened upstream, so season-start/end dates carry multi-day to weekly uncertainty.",
     "Sentinel-2 and Landsat differ in native resolution and revisit; agreement is good but absolute levels differ.",
     "Rapid-NDVI-change callouts that cross sensors are flagged as sensor changes, not canopy change.",
+    "Weather events are detected within the Mar 1 - Nov 30 growing-season axis; NDVI coverage is checked for sparsity.",
     "Crop labels outside the CDL window are reported as Unknown.",
 ]
-
-# --------------------------------------------------------------------------- #
-# event thresholds
-# --------------------------------------------------------------------------- #
-
-RAIN_HEAVY_MM = 20.0        # daily precip considered a heavy-rain event
-HOT_DAY_C = 35.0            # daytime max considered a hot day
-INSEASON_HOT_C = 33.0       # in-season heat flag used when hot days are few
-COOL_MIN_C = 0.0            # overnight low for a cold spell
-NDVI_DIP_DROP = 0.10        # local minimum drop versus both neighbours
-NDVI_RISE = 0.20            # scene-to-scene green-up jump
-NDVI_RISE_MAX_GAP_D = 14    # maximum days for a rapid-increase event
-MAX_EVENTS = 3              # detected events kept per category
 
 
 def _style() -> None:
@@ -177,6 +170,19 @@ def _month_ticks(ax, year: int, start_month: int = 3, end_month: int = 11) -> No
     ticks = [dt.date(year, month, 1) for month in range(start_month, end_month + 1)]
     ax.set_xticks(ticks)
     ax.set_xticklabels([t.strftime("%b") for t in ticks])
+
+
+def _season_axis(year: int) -> tuple[dt.date, dt.date]:
+    start = dt.date(year, 1, 1) + dt.timedelta(days=GROWING_SEASON_START_DOY - 1)
+    end = dt.date(year, 1, 1) + dt.timedelta(days=GROWING_SEASON_END_DOY - 1)
+    return start, end
+
+
+def _season_xlim(ax, year: int, start_month: int = 3, end_month: int = 11) -> None:
+    """Lock a time-series panel to the shared growing-season axis."""
+    start, end = _season_axis(year)
+    ax.set_xlim(start, end)
+    _month_ticks(ax, year, start_month, end_month)
 
 
 def _callout(ax, date, y: float, text: str, up: bool = True, color: str = "#333") -> None:
@@ -239,127 +245,12 @@ def _field_area_ha(row, fallback_m: float = 0.0) -> float | None:
 
 
 # --------------------------------------------------------------------------- #
-# alignment and event detection
-# --------------------------------------------------------------------------- #
-
-
-def _doy(date: dt.date) -> int:
-    return date.timetuple().tm_yday
-
-
-def _build_aligned(weather: pd.DataFrame, ndvi: pd.DataFrame) -> pd.DataFrame:
-    """Daily weather aligned on a shared date axis with scene NDVI means."""
-    aligned = weather.copy()
-    aligned["date"] = aligned["date"].dt.normalize()
-    per_date = (
-        ndvi.assign(date=ndvi["date"].dt.normalize())
-        .groupby("date", as_index=False)["ndvi"].mean()
-    )
-    lookup = dict(zip(per_date["date"], per_date["ndvi"]))
-    aligned["ndvi_scene"] = aligned["date"].map(lookup)
-    cols = ["date", "T2M", "T2M_MAX", "T2M_MIN", "PRECTOTCORR",
-            "gdd", "gdd_cum", "precip_cum", "ndvi_scene"]
-    return aligned[cols].sort_values("date").reset_index(drop=True)
-
-
-def _runs(mask: pd.Series) -> list[tuple[int, int]]:
-    """Return (start, end) index runs of consecutive True values."""
-    runs: list[tuple[int, int]] = []
-    start = None
-    for i, flag in enumerate(mask.to_numpy()):
-        if flag and start is None:
-            start = i
-        elif not flag and start is not None:
-            runs.append((start, i - 1))
-            start = None
-    if start is not None:
-        runs.append((start, len(mask) - 1))
-    return runs
-
-
-def _detect_events(weather: pd.DataFrame, ndvi: pd.DataFrame) -> dict[str, list[dict]]:
-    """Detect notable weather and NDVI events for a single field-year."""
-    events: dict[str, list[dict]] = {
-        "rain": [], "hot": [], "cool": [], "dip": [], "rise": [],
-    }
-
-    def _event(date: dt.date, kind: str, value: float, caption: str) -> dict:
-        return {"date": date.strftime("%Y-%m-%d"), "doy": _doy(date),
-                "kind": kind, "value": round(float(value), 2), "caption": caption}
-
-    # ---- heavy rain ----
-    rain = weather[weather["PRECTOTCORR"] >= RAIN_HEAVY_MM]
-    rain = rain.sort_values("PRECTOTCORR", ascending=False).head(MAX_EVENTS).sort_values("date")
-    for _, r in rain.iterrows():
-        events["rain"].append(_event(
-            r["date"].date(), "heavy_rain", r["PRECTOTCORR"],
-            f"heavy rain {r['PRECTOTCORR']:.0f} mm"))
-
-    # ---- hot days (fall back to the in-season flag when few exceed the high bar) ----
-    hot = weather[weather["T2M_MAX"] >= HOT_DAY_C]
-    if len(hot) < MAX_EVENTS:
-        hot = weather[weather["T2M_MAX"] >= INSEASON_HOT_C]
-    hot = hot.sort_values("T2M_MAX", ascending=False).head(MAX_EVENTS).sort_values("date")
-    for _, r in hot.iterrows():
-        events["hot"].append(_event(
-            r["date"].date(), "hot_day", r["T2M_MAX"],
-            f"max {r['T2M_MAX']:.0f} °C"))
-
-    # ---- cold spells: runs of >=3 days with overnight low <= threshold ----
-    cold_mask = weather["T2M_MIN"] <= COOL_MIN_C
-    runs = [(s, e) for s, e in _runs(cold_mask) if e - s + 1 >= 3]
-    runs.sort(key=lambda se: se[1] - se[0], reverse=True)
-    for s, e in runs[:MAX_EVENTS]:
-        chunk = weather.iloc[s:e + 1]
-        low = float(chunk["T2M_MIN"].min())
-        low_date = chunk.loc[chunk["T2M_MIN"].idxmin(), "date"].date()
-        events["cool"].append(_event(
-            low_date, "cold_spell", low,
-            f"cold spell {e - s + 1}d (min {low:.0f} °C)"))
-
-    # ---- NDVI series pooled by date, so same-day sensors are averaged ----
-    per_date = (
-        ndvi.assign(date=ndvi["date"].dt.normalize())
-        .sort_values("date")
-        .groupby("date", as_index=False)
-        .agg(ndvi=("ndvi", "mean"), sensor=("sensor", "first"))
-    )
-    vals = per_date["ndvi"].to_numpy()
-    dates = list(per_date["date"])
-
-    # NDVI dips: local minima below both neighbours
-    for i in range(1, len(vals) - 1):
-        if vals[i] <= vals[i - 1] - NDVI_DIP_DROP and vals[i] <= vals[i + 1] - NDVI_DIP_DROP:
-            events["dip"].append(_event(
-                dates[i].date(), "ndvi_dip", vals[i],
-                f"NDVI dip {vals[i]:.2f}"))
-
-    # Rapid NDVI increases: consecutive pooled dates within the gap budget
-    for i in range(1, len(vals)):
-        gap = (dates[i].date() - dates[i - 1].date()).days
-        delta = vals[i] - vals[i - 1]
-        if gap <= NDVI_RISE_MAX_GAP_D and delta >= NDVI_RISE:
-            note = ""
-            if per_date["sensor"].iloc[i] != per_date["sensor"].iloc[i - 1]:
-                note = " (sensor change)"
-            events["rise"].append(_event(
-                dates[i].date(), "ndvi_rise", delta,
-                f"green-up +{delta:.2f} / {gap}d{note}"))
-
-    events["dip"] = sorted(events["dip"], key=lambda e: e["value"])[:MAX_EVENTS]
-    events["rise"] = sorted(events["rise"], key=lambda e: -e["value"])[:MAX_EVENTS]
-    for key in events:
-        events[key].sort(key=lambda e: e["doy"])
-    return events
-
-
-# --------------------------------------------------------------------------- #
 # figures
 # --------------------------------------------------------------------------- #
 
 
 def _seasonal_ndvi_panel(ax, ndvi: pd.DataFrame, year: int, metrics: dict,
-                         events: dict) -> None:
+                         events: dict, coverage: dict) -> None:
     for sensor in SENSORS:
         sub = ndvi[ndvi["sensor"] == sensor]
         if sub.empty:
@@ -368,6 +259,21 @@ def _seasonal_ndvi_panel(ax, ndvi: pd.DataFrame, year: int, metrics: dict,
                    edgecolor="white", linewidth=0.4, label=SENSOR_LABELS[sensor], zorder=3)
     pooled = ndvi.sort_values("date")
     ax.plot(pooled["date"], pooled["ndvi"], color="#555", lw=1, alpha=0.6, zorder=2)
+
+    # shade the largest scene gap so sparse sampling is visible, not smoothed
+    gaps = coverage.get("ndvi_gaps", [])
+    if gaps:
+        gap = gaps[0]
+        gstart = dt.date.fromisoformat(gap["start"])
+        gend = dt.date.fromisoformat(gap["end"])
+        ax.axvspan(gstart, gend, color="#c9c9c9", alpha=0.35, zorder=1)
+        ax.annotate(
+            f"{gap['days']}-day NDVI gap",
+            (gstart + (gend - gstart) / 2, 0.97),
+            ha="center", va="top", fontsize=7, color="#666", zorder=6,
+            bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="#bbbbbb",
+                      lw=0.6, alpha=0.9),
+        )
 
     if metrics.get("peak_ndvi") is not None:
         peak_date = dt.date(year, 1, 1) + dt.timedelta(days=int(metrics["peak_doy"]) - 1)
@@ -400,7 +306,7 @@ def _seasonal_ndvi_panel(ax, ndvi: pd.DataFrame, year: int, metrics: dict,
     ax.set_ylim(0, 1)
     ax.set_title("Seasonal NDVI")
     ax.legend(loc="lower right", ncol=2)
-    _month_ticks(ax, year)
+    _season_xlim(ax, year)
     ax.xaxis.set_minor_locator(mdates.MonthLocator())
     ax.tick_params(axis="x", which="minor", length=0)
 
@@ -441,7 +347,7 @@ def _water_panel(ax, weather: pd.DataFrame, year: int, events: dict) -> None:
     lines = ax.get_legend_handles_labels()[0] + ax2.get_legend_handles_labels()[0]
     labels = ax.get_legend_handles_labels()[1] + ax2.get_legend_handles_labels()[1]
     ax.legend(lines, labels, loc="upper left")
-    _month_ticks(ax, year)
+    _season_xlim(ax, year)
     # caption the heaviest rain events
     for e in sorted(events.get("rain", []), key=lambda e: -e["value"])[:2]:
         d = dt.date.fromisoformat(e["date"])
@@ -461,7 +367,7 @@ def _gdd_panel(ax, weather: pd.DataFrame, ndvi: pd.DataFrame, year: int) -> None
     ax.set_ylabel("Cumulative GDD (°C-day)")
     ax.set_title("Heat accumulation")
     ax.legend(loc="upper left")
-    _month_ticks(ax, year)
+    _season_xlim(ax, year)
 
 
 def _temperature_panel(ax, weather: pd.DataFrame, year: int, events: dict) -> None:
@@ -478,7 +384,7 @@ def _temperature_panel(ax, weather: pd.DataFrame, year: int, events: dict) -> No
     ax.set_ylabel("Temperature (°C)")
     ax.set_title("Daily temperature")
     ax.legend(loc="upper left")
-    _month_ticks(ax, year)
+    _season_xlim(ax, year)
     # hottest day and longest cold spell
     for e in sorted(events.get("hot", []), key=lambda e: -e["value"])[:1]:
         d = dt.date.fromisoformat(e["date"])
@@ -497,7 +403,7 @@ def _temperature_panel(ax, weather: pd.DataFrame, year: int, events: dict) -> No
 def _metrics_panel(ax, info: dict, metrics: dict, weather_summary: dict) -> None:
     ax.axis("off")
     def row(label: str, value: str) -> str:
-        return f"{label:<22}{value}"
+        return f"{label:<24}{value}"
 
     lines = [
         info["title"],
@@ -517,6 +423,9 @@ def _metrics_panel(ax, info: dict, metrics: dict, weather_summary: dict) -> None
         row("Amplitude", info["amplitude"]),
         row("Integrated NDVI", info["integrated"]),
         "",
+        row("Weather coverage", info["coverage"]),
+        row("Max NDVI gap", info["max_gap"]),
+        "",
         row("Season precip (Apr–Sep)", info["season_precip"]),
         row("Season GDD (Apr–Sep)", info["season_gdd"]),
     ]
@@ -527,9 +436,9 @@ def _metrics_panel(ax, info: dict, metrics: dict, weather_summary: dict) -> None
 
 def _build_dashboard(ndvi: pd.DataFrame, weather: pd.DataFrame, gdd_lookup: dict,
                      metrics: dict, info: dict, weather_summary: dict,
-                     events: dict, year: int, out: Path, dpi: int) -> str:
+                     events: dict, coverage: dict, year: int, out: Path, dpi: int) -> str:
     fig, axes = plt.subplots(2, 3, figsize=(15.5, 8.6))
-    _seasonal_ndvi_panel(axes[0, 0], ndvi, year, metrics, events)
+    _seasonal_ndvi_panel(axes[0, 0], ndvi, year, metrics, events, coverage)
     _ndvi_vs_gdd_panel(axes[0, 1], ndvi, gdd_lookup, year)
     _water_panel(axes[0, 2], weather, year, events)
     _gdd_panel(axes[1, 0], weather, ndvi, year)
@@ -688,13 +597,21 @@ def main(argv: list[str] | None = None) -> int:
         "season_gdd": f"{weather_summary['season_gdd']:,.0f} °C·d",
     }
 
-    # ---- aligned axis & notable events ----
-    aligned = _build_aligned(weather, ndvi)
-    events = _detect_events(weather, ndvi)
+    # ---- aligned axis, coverage checks, & notable events ----
+    aligned = align_ndvi_weather(weather, ndvi)
+    coverage = coverage_checks(weather, ndvi, year)
+    events = detect_events(weather, ndvi, year)
+    info["coverage"] = (
+        f"{coverage['weather_days_present']}/{coverage['window_days']} days"
+    )
+    info["max_gap"] = (
+        f"{coverage['ndvi_max_gap_days']} d"
+        + (" (sparse)" if coverage["ndvi_sparse"] else "")
+    )
 
     # ---- outputs ----
     _build_dashboard(ndvi, weather, gdd_lookup, metrics, info,
-                     weather_summary, events, year, out_dir, args.dpi)
+                     weather_summary, events, coverage, year, out_dir, args.dpi)
 
     aligned_out = aligned.copy()
     aligned_out["date"] = aligned_out["date"].dt.strftime("%Y-%m-%d")
@@ -730,20 +647,14 @@ def main(argv: list[str] | None = None) -> int:
         "ndvi_scenes": scene_inventory,
         "phenology": metrics,
         "events": events,
-        "event_thresholds": {
-            "heavy_rain_mm": RAIN_HEAVY_MM,
-            "hot_day_c": HOT_DAY_C,
-            "inseason_hot_c": INSEASON_HOT_C,
-            "cool_min_c": COOL_MIN_C,
-            "ndvi_dip_drop": NDVI_DIP_DROP,
-            "ndvi_rise": NDVI_RISE,
-            "ndvi_rise_max_gap_d": NDVI_RISE_MAX_GAP_D,
-        },
+        "event_thresholds": EVENT_THRESHOLDS,
+        "coverage": coverage,
         "weather": weather_summary,
         "weather_source": _rel(weather_path),
         "weather_columns": list(weather.columns),
         "gdd_base_c": GDD_BASE_C,
         "season_window_doy": [SEASON_START_DOY, SEASON_END_DOY],
+        "growing_season_window_doy": [GROWING_SEASON_START_DOY, GROWING_SEASON_END_DOY],
     }
     (out_dir / "field_season_metrics.json").write_text(
         json.dumps(metrics_out, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -760,6 +671,7 @@ def main(argv: list[str] | None = None) -> int:
             "gdd_base_c": GDD_BASE_C,
             "greenup_fraction": GREENUP_FRACTION,
             "season_window_doy": [SEASON_START_DOY, SEASON_END_DOY],
+            "growing_season_window_doy": [GROWING_SEASON_START_DOY, GROWING_SEASON_END_DOY],
         },
         "inputs": [
             {"kind": "boundary", "path": _rel(boundary), "sha256": _sha256(boundary)},
@@ -776,6 +688,7 @@ def main(argv: list[str] | None = None) -> int:
         "metrics": metrics_out,
         "events": events,
         "event_thresholds": metrics_out["event_thresholds"],
+        "coverage": coverage,
         "caveats": CAVEATS,
     }
     (out_dir / "manifest.json").write_text(

@@ -14,11 +14,32 @@ troubleshooting for the single field-year season dashboard subskill.
 3. Run [`../../data-pipeline/src/scripts/reporting/generate_field_season_dashboard.py`](../../data-pipeline/src/scripts/reporting/generate_field_season_dashboard.py)
    from the runtime copy with `DATA_PIPELINE_DATA_ROOT` exported.
 4. The generator finds the farm that owns the field, reads every scene NDVI mean
-   and the daily weather, derives the phenology metrics, renders the dashboard,
-   and writes the CSVs, metrics JSON, and manifest.
+   and the daily weather, aligns both on the shared growing-season date axis,
+   derives the phenology metrics, checks date coverage, detects notable events,
+   renders the dashboard, and writes the CSVs, metrics JSON, and manifest.
 5. Read `field_season_metrics.json` and the manifest first.
 
 There is no HTML, dashboard framework, or report step by design.
+
+## Shared Time Axis and Coverage
+
+The generator aligns the daily weather and the sparse NDVI scenes on one axis
+before plotting, using the shared helpers:
+
+- `season_axis(year)` — the shared growing-season axis, **Mar 1 → Nov 30**
+  (`GROWING_SEASON_START_DOY = 60`, `GROWING_SEASON_END_DOY = 334`). The four
+  time-series panels (Seasonal NDVI, Water supply, Heat accumulation, Daily
+  temperature) all share this x-axis so they can be read together.
+- Water and heat season totals keep the tighter **April–September** window
+  (`SEASON_START_DOY = 91`, `SEASON_END_DOY = 273`) so the cited values are
+  unchanged.
+- `align_ndvi_weather(weather, ndvi)` — daily weather with an added `ndvi_scene`
+  column (mean of any same-day scenes).
+- `coverage_checks(weather, ndvi, year)` — basic missing/sparse checks: window
+  days, weather days present/missing and the missing dates, the NDVI scene gaps,
+  `ndvi_max_gap_days`, and `ndvi_sparse` (true when the largest gap is 21+ days).
+  The largest gap is shaded on the Seasonal NDVI panel and the coverage numbers
+  are shown in the season summary, metrics JSON, and manifest.
 
 ## Flags
 
@@ -97,22 +118,28 @@ hottest day and the longest cold spell are called out.
 - Read it as: the spread between nightly lows and daytime highs through the season.
 
 **Season summary** — a text panel with field, county, area, the CDL crop label
-and its source table, the NDVI source pattern, scene counts, phenology, and
-season water/heat.
+and its source table, the NDVI source pattern, scene counts, phenology, weather
+coverage, the largest NDVI gap, and season water/heat.
 
 ## Notable Events
 
 After aligning NDVI and weather on the shared daily axis, the generator detects
-and annotates notable events. Full lists (up to 3 per category) go into the
-metrics JSON and manifest; the figure shows a readable subset.
+and annotates notable events. **Weather events are limited to the Mar 1 – Nov 30
+growing-season window** so callouts line up with the shared axis; NDVI events use
+the scene series. Full lists (up to 3 per category) go into the metrics JSON and
+manifest; the figure shows a readable subset.
 
 | Category | Rule | Reference hits |
 | --- | --- | --- |
-| Heavy rain | daily `PRECTOTCORR` ≥ 20 mm | 7 days; Aug 5 (51 mm), Feb 22 (39 mm), Mar 3 (37 mm) |
+| Heavy rain | daily `PRECTOTCORR` ≥ 20 mm, in season | Aug 5 (51 mm), Mar 3 (37 mm), Oct 13 (27 mm) |
 | Hot day | `T2M_MAX` ≥ 35 °C; falls back to in-season ≥ 33 °C when fewer than 3 exceed the high bar | Jul 27 (37 °C), Jul 28 (36 °C), Jul 26 (35 °C) |
-| Cold spell | ≥ 3 consecutive days with `T2M_MIN` ≤ 0 °C | Feb 3 (33 d, min −16 °C) |
+| Cold spell | ≥ 3 consecutive in-season days with `T2M_MIN` ≤ 0 °C | Mar 14 (8 d, min −6 °C), Mar 18 (5 d, min −9 °C), Nov 28 (8 d, min −8 °C) |
 | NDVI dip | pooled-by-date local minimum ≥ 0.10 below both neighbours | May 10, Aug 28, Oct 2 |
 | Rapid green-up | consecutive pooled dates ≤ 14 days apart with ΔNDVI ≥ 0.20 | Jun 20, Jul 23, Sep 1 |
+
+Because the window starts Mar 1, an out-of-season winter cold spell or rain event
+(for example the reference field-year's late-February rain) is not annotated; the
+shared axis deliberately covers the growing season only.
 
 NDVI is pooled by date (same-day sensors averaged). A rapid-change callout that
 spans a sensor switch carries a `(sensor change)` note, because Sentinel-2 and
@@ -134,9 +161,10 @@ same-day scenes; empty on days without a scene). One row per day of the year.
 `field_id`, `year`, `crop`, `county`, `state`, `area_ha`), `crop_source`
 (CDL join table and fallback summary paths with SHA-256), `scene_counts`,
 `ndvi_scenes` (per-raster sensor/date/path inventory), `phenology`, `events`
-(rain/hot/cool/dip/rise), `event_thresholds`, `weather`, `weather_source`
-(`daily_weather.csv` path), `weather_columns`, `gdd_base_c`,
-`season_window_doy`.
+(rain/hot/cool/dip/rise), `event_thresholds`, `coverage` (window days, weather
+present/missing, NDVI gaps, `ndvi_max_gap_days`, `ndvi_sparse`), `weather`,
+`weather_source` (`daily_weather.csv` path), `weather_columns`, `gdd_base_c`,
+`season_window_doy` (Apr–Sep totals), `growing_season_window_doy` (Mar–Nov axis).
 
 ## Manifest
 
@@ -148,8 +176,8 @@ same-day scenes; empty on days without a scene). One row per day of the year.
   `ndvi_year_crop_join.csv` table with SHA-256, and the yearly-summary fallback.
 - `ndvi_scenes` — the full per-raster inventory (sensor, date, DOY, path).
 
-It also carries `artifacts`, `info`, `metrics`, `events`, `event_thresholds`,
-and `caveats`.
+It also carries `artifacts`, `info`, `metrics`, `coverage`, `events`,
+`event_thresholds`, and `caveats`.
 
 ## Determinism
 
@@ -178,8 +206,9 @@ and `caveats`.
 ## Extending
 
 - **Another field-year**: change `--grower`, `--field`, and `--year`.
-- **Change the season window**: adjust `SEASON_START_DOY` / `SEASON_END_DOY`.
-- **Change the phenology definition**: edit the shared helpers in `lib/ndvi_season.py`; both this subskill and the phenology EDA pick it up.
+- **Change the totals season window**: adjust `SEASON_START_DOY` / `SEASON_END_DOY` (Apr–Sep).
+- **Change the shared plotting axis**: adjust `GROWING_SEASON_START_DOY` / `GROWING_SEASON_END_DOY` (Mar–Nov) in the shared helpers.
+- **Change the phenology definition or event thresholds**: edit the shared helpers in `lib/ndvi_season.py`; both this subskill and the phenology EDA pick it up.
 - **Add a panel**: add it inside `_build_dashboard` and give it a measured story.
 
 ## See Also

@@ -185,3 +185,214 @@ def gdd_daily(frame: pd.DataFrame, base_c: float = GDD_BASE_C) -> pd.Series:
     """Daily growing degree days: max((T2M_MAX + T2M_MIN) / 2 - base, 0)."""
     mean_temp = (frame["T2M_MAX"] + frame["T2M_MIN"]) / 2.0
     return (mean_temp - base_c).clip(lower=0.0)
+
+
+# --------------------------------------------------------------------------- #
+# shared time axis, coverage checks, and notable events
+# --------------------------------------------------------------------------- #
+
+# The plotting axis covers the growing season generously (Mar 1 - Nov 30) so the
+# NDVI, water, heat, and temperature panels share one comparable x-axis. The
+# water/heat season totals use the tighter Apr 1 - Sep 30 window.
+GROWING_SEASON_START_DOY = 60    # Mar 1
+GROWING_SEASON_END_DOY = 334     # Nov 30
+SEASON_START_DOY = 91            # Apr 1 (totals window)
+SEASON_END_DOY = 273             # Sep 30 (totals window)
+
+# Default notable-event thresholds, shared so every consumer agrees.
+RAIN_HEAVY_MM = 20.0        # daily precip considered a heavy-rain event
+HOT_DAY_C = 35.0            # daytime max considered a hot day
+INSEASON_HOT_C = 33.0       # in-season heat flag used when hot days are few
+COOL_MIN_C = 0.0            # overnight low for a cold spell
+COOL_SPELL_MIN_DAYS = 3     # consecutive days to count as a cold spell
+NDVI_DIP_DROP = 0.10        # local minimum drop versus both neighbours
+NDVI_RISE = 0.20            # scene-to-scene green-up jump
+NDVI_RISE_MAX_GAP_D = 14    # maximum days for a rapid-increase event
+MAX_EVENTS = 3              # detected events kept per category
+
+EVENT_THRESHOLDS = {
+    "heavy_rain_mm": RAIN_HEAVY_MM,
+    "hot_day_c": HOT_DAY_C,
+    "inseason_hot_c": INSEASON_HOT_C,
+    "cool_min_c": COOL_MIN_C,
+    "ndvi_dip_drop": NDVI_DIP_DROP,
+    "ndvi_rise": NDVI_RISE,
+    "ndvi_rise_max_gap_d": NDVI_RISE_MAX_GAP_D,
+}
+
+
+def season_axis(year: int, start_doy: int = GROWING_SEASON_START_DOY,
+                end_doy: int = GROWING_SEASON_END_DOY) -> pd.DatetimeIndex:
+    """The shared daily date axis for a growing season."""
+    start = dt.date(year, 1, 1) + dt.timedelta(days=start_doy - 1)
+    end = dt.date(year, 1, 1) + dt.timedelta(days=end_doy - 1)
+    return pd.date_range(start, end, freq="D")
+
+
+def align_ndvi_weather(weather: pd.DataFrame, ndvi: pd.DataFrame | None) -> pd.DataFrame:
+    """Align a daily weather frame and sparse NDVI observations on one date axis.
+
+    Returns the weather frame with a normalized `date` column and an added
+    `ndvi_scene` column holding the mean NDVI of any scenes on that date
+    (same-day sensors are averaged); NaN on days without a scene.
+    """
+    aligned = weather.copy()
+    aligned["date"] = pd.to_datetime(aligned["date"]).dt.normalize()
+    if ndvi is not None and not ndvi.empty:
+        per_date = (
+            ndvi.assign(date=pd.to_datetime(ndvi["date"]).dt.normalize())
+            .groupby("date", as_index=False)["ndvi"].mean()
+        )
+        lookup = dict(zip(per_date["date"], per_date["ndvi"]))
+        aligned["ndvi_scene"] = aligned["date"].map(lookup)
+    else:
+        aligned["ndvi_scene"] = np.nan
+    return aligned.sort_values("date").reset_index(drop=True)
+
+
+def scene_gaps(ndvi: pd.DataFrame, min_days: int = 2) -> list[dict]:
+    """Gaps of at least `min_days` between consecutive scene dates."""
+    if ndvi is None or ndvi.empty:
+        return []
+    dates = sorted({pd.Timestamp(d).normalize() for d in ndvi["date"]})
+    gaps: list[dict] = []
+    for i in range(1, len(dates)):
+        days = (dates[i] - dates[i - 1]).days
+        if days >= min_days:
+            gaps.append({
+                "start": dates[i - 1].date().isoformat(),
+                "end": dates[i].date().isoformat(),
+                "days": int(days),
+            })
+    return sorted(gaps, key=lambda g: -g["days"])
+
+
+def coverage_checks(weather: pd.DataFrame, ndvi: pd.DataFrame | None,
+                    year: int, start_doy: int = GROWING_SEASON_START_DOY,
+                    end_doy: int = GROWING_SEASON_END_DOY) -> dict:
+    """Basic missing/sparse-date checks for a field-year.
+
+    Reports weather day coverage over the requested window and NDVI scene gap
+    statistics. `sparse` flags a field-year whose largest scene gap is 21+ days.
+    """
+    axis = season_axis(year, start_doy, end_doy)
+    present = set(pd.to_datetime(weather["date"]).dt.normalize())
+    missing = [d.date().isoformat() for d in axis if d not in present]
+    gaps = scene_gaps(ndvi)
+    max_gap = max((g["days"] for g in gaps), default=0)
+    return {
+        "window_doy": [start_doy, end_doy],
+        "window_days": int(len(axis)),
+        "weather_days_present": int(len(axis) - len(missing)),
+        "weather_days_missing": int(len(missing)),
+        "weather_missing_dates": missing[:20],
+        "weather_complete": len(missing) == 0,
+        "ndvi_scene_days": int(ndvi["date"].dt.normalize().nunique()) if ndvi is not None and not ndvi.empty else 0,
+        "ndvi_gaps": gaps,
+        "ndvi_max_gap_days": int(max_gap),
+        "ndvi_sparse": bool(max_gap >= 21),
+    }
+
+
+def _consecutive_runs(mask: pd.Series) -> list[tuple[int, int]]:
+    """Return (start, end) positional index runs of consecutive True values."""
+    runs: list[tuple[int, int]] = []
+    start = None
+    for i, flag in enumerate(mask.to_numpy()):
+        if flag and start is None:
+            start = i
+        elif not flag and start is not None:
+            runs.append((start, i - 1))
+            start = None
+    if start is not None:
+        runs.append((start, len(mask) - 1))
+    return runs
+
+
+def detect_events(weather: pd.DataFrame, ndvi: pd.DataFrame | None,
+                  year: int, start_doy: int = GROWING_SEASON_START_DOY,
+                  end_doy: int = GROWING_SEASON_END_DOY,
+                  max_events: int = MAX_EVENTS) -> dict[str, list[dict]]:
+    """Detect notable weather and NDVI events for a single field-year.
+
+    Weather events (heavy rain, hot days, cold spells) are limited to the
+    growing-season window so annotations line up with the shared axis. NDVI
+    dips and rapid increases are pooled by date, so same-day sensors are
+    averaged and a cross-sensor jump is flagged rather than read as canopy
+    change.
+    """
+    events: dict[str, list[dict]] = {
+        "rain": [], "hot": [], "cool": [], "dip": [], "rise": [],
+    }
+    weather = weather.copy()
+    weather["date"] = pd.to_datetime(weather["date"]).dt.normalize()
+    doys = day_of_year(weather["date"])
+    in_season = (doys >= start_doy) & (doys <= end_doy)
+    season = weather[in_season]
+
+    def _event(date: dt.date, kind: str, value: float, caption: str) -> dict:
+        return {"date": date.isoformat(), "doy": date.timetuple().tm_yday,
+                "kind": kind, "value": round(float(value), 2), "caption": caption}
+
+    # ---- heavy rain ----
+    rain = season[season["PRECTOTCORR"] >= RAIN_HEAVY_MM]
+    rain = rain.sort_values("PRECTOTCORR", ascending=False).head(max_events).sort_values("date")
+    for _, r in rain.iterrows():
+        events["rain"].append(_event(
+            r["date"].date(), "heavy_rain", r["PRECTOTCORR"],
+            f"heavy rain {r['PRECTOTCORR']:.0f} mm"))
+
+    # ---- hot days (fall back to the in-season flag when few exceed the high bar) ----
+    hot = season[season["T2M_MAX"] >= HOT_DAY_C]
+    if len(hot) < max_events:
+        hot = season[season["T2M_MAX"] >= INSEASON_HOT_C]
+    hot = hot.sort_values("T2M_MAX", ascending=False).head(max_events).sort_values("date")
+    for _, r in hot.iterrows():
+        events["hot"].append(_event(
+            r["date"].date(), "hot_day", r["T2M_MAX"],
+            f"max {r['T2M_MAX']:.0f} °C"))
+
+    # ---- cold spells: in-season runs of >=3 days with overnight low <= threshold ----
+    cold_mask = season["T2M_MIN"] <= COOL_MIN_C
+    runs = [(s, e) for s, e in _consecutive_runs(cold_mask) if (e - s + 1) >= COOL_SPELL_MIN_DAYS]
+    runs.sort(key=lambda se: se[1] - se[0], reverse=True)
+    for s, e in runs[:max_events]:
+        chunk = season.iloc[s:e + 1]
+        low = float(chunk["T2M_MIN"].min())
+        low_date = chunk.loc[chunk["T2M_MIN"].idxmin(), "date"].date()
+        events["cool"].append(_event(
+            low_date, "cold_spell", low,
+            f"cold spell {e - s + 1}d (min {low:.0f} °C)"))
+
+    # ---- NDVI series pooled by date, so same-day sensors are averaged ----
+    if ndvi is not None and not ndvi.empty:
+        per_date = (
+            ndvi.assign(date=pd.to_datetime(ndvi["date"]).dt.normalize())
+            .sort_values("date")
+            .groupby("date", as_index=False)
+            .agg(ndvi=("ndvi", "mean"), sensor=("sensor", "first"))
+        )
+        vals = per_date["ndvi"].to_numpy()
+        dates = list(per_date["date"])
+
+        for i in range(1, len(vals) - 1):
+            if vals[i] <= vals[i - 1] - NDVI_DIP_DROP and vals[i] <= vals[i + 1] - NDVI_DIP_DROP:
+                events["dip"].append(_event(
+                    dates[i].date(), "ndvi_dip", vals[i], f"NDVI dip {vals[i]:.2f}"))
+
+        for i in range(1, len(vals)):
+            gap = (dates[i].date() - dates[i - 1].date()).days
+            delta = vals[i] - vals[i - 1]
+            if gap <= NDVI_RISE_MAX_GAP_D and delta >= NDVI_RISE:
+                note = ""
+                if per_date["sensor"].iloc[i] != per_date["sensor"].iloc[i - 1]:
+                    note = " (sensor change)"
+                events["rise"].append(_event(
+                    dates[i].date(), "ndvi_rise", delta,
+                    f"green-up +{delta:.2f} / {gap}d{note}"))
+
+    events["dip"] = sorted(events["dip"], key=lambda e: e["value"])[:max_events]
+    events["rise"] = sorted(events["rise"], key=lambda e: -e["value"])[:max_events]
+    for key in events:
+        events[key].sort(key=lambda e: e["doy"])
+    return events

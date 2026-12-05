@@ -52,9 +52,12 @@ are runtime artifacts and stay outside this repository.
 
 The generator reuses
 [`../../data-pipeline/src/scripts/lib/ndvi_season.py`](../../data-pipeline/src/scripts/lib/ndvi_season.py)
-for NDVI scene discovery, NDVI means, phenology metrics, crop-label lookup, and
-daily weather/GDD. Those helpers were extracted from the NDVI phenology EDA for
-Assignment 3 and are the single home for the metric definitions.
+for NDVI scene discovery, NDVI means, phenology metrics, crop-label lookup,
+daily weather/GDD, and the reusable date-alignment workflow
+(`season_axis`, `align_ndvi_weather`, `scene_gaps`, `coverage_checks`,
+`detect_events`, `EVENT_THRESHOLDS`). Those helpers were extracted from the NDVI
+phenology EDA for Assignment 3 and are the single home for the metric
+definitions and the shared growing-season axis.
 
 ## Manifest input record
 
@@ -73,10 +76,21 @@ self-describing:
 Notable events are derived, not downloaded: heavy rain (`PRECTOTCORR` ≥ 20 mm),
 hot days (`T2M_MAX` ≥ 35 °C, in-season fallback ≥ 33 °C), cold spells
 (≥ 3 days `T2M_MIN` ≤ 0 °C), NDVI dips (pooled local minimum ≥ 0.10 below both
-neighbours), and rapid green-up (ΔNDVI ≥ 0.20 within ≤ 14 days). Thresholds are
-recorded in `event_thresholds`. NDVI is pooled by date so same-day sensors are
-averaged, and a rapid-change callout that spans a sensor switch is flagged as
-`(sensor change)` rather than treated as canopy change.
+neighbours), and rapid green-up (ΔNDVI ≥ 0.20 within ≤ 14 days). Weather events
+are restricted to the Mar 1 – Nov 30 growing-season window so they line up with
+the shared axis. Thresholds are recorded in `event_thresholds`. NDVI is pooled by
+date so same-day sensors are averaged, and a rapid-change callout that spans a
+sensor switch is flagged as `(sensor change)` rather than treated as canopy
+change.
+
+## Coverage checks
+
+Basic missing/sparse checks are derived, not downloaded:
+`coverage_checks(weather, ndvi, year)` reports the growing-season window days,
+weather days present and missing (with the missing dates), the NDVI scene gaps,
+the maximum gap, and a `sparse` flag (largest gap 21+ days). The numbers are
+written to the metrics JSON and manifest and shown in the season summary; the
+largest NDVI gap is shaded on the Seasonal NDVI panel.
 
 ## Crop and sensor palette
 

@@ -37,7 +37,8 @@ Use this subskill when a request asks for:
 - one field, one year, on a single page, pairing NDVI with weather;
 - a prototype plot for a specific field-season before scaling to a report;
 - the derived season start, peak, season end, length, amplitude, and integrated NDVI for one field-year;
-- the season's water (precipitation) and heat (GDD) alongside the greenness curve.
+- the season's water (precipitation) and heat (GDD) alongside the greenness curve;
+- daily precipitation, temperature and extremes, cumulative GDD, and NDVI on a shared growing-season axis with notable events and coverage checks.
 
 Do not use it for: multi-field or multi-year comparison (use
 [`../ndvi-phenology-eda/SKILL.md`](../ndvi-phenology-eda/SKILL.md) or
@@ -80,8 +81,10 @@ ${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/field-season-dashboard/output/<run-
 The reference run is `--grower il-grower --field il-1 --year 2023 --run-name assignment-3`.
 It writes a six-panel dashboard PNG with event callouts, a daily aligned
 weather+NDVI table, per-scene NDVI and daily weather tables, a metrics JSON
-(phenology, season water/heat, notable events), and a manifest.
-Outputs are runtime artifacts and must not be committed.
+(phenology, season water/heat, coverage checks, notable events), and a manifest.
+The four time-series panels share one growing-season axis (Mar 1 – Nov 30),
+while the water/heat totals keep the April–September window. Outputs are runtime
+artifacts and must not be committed.
 
 ## Command
 
@@ -99,9 +102,9 @@ cd "${DATA_PIPELINE_DATA_ROOT}/data-pipeline"
 The dashboard must show what the data supports. On the reference field-year:
 
 - `il-1` 2023 (Corn) has 15 scenes across the season (7 Sentinel-2, 8 Landsat);
-- the largest growing-season gap is about 30 days (mid-May to mid-June);
+- the shared Mar 1–Nov 30 axis is covered complete by weather (275/275 days); the largest NDVI gap is 48 days (Mar 1 → Apr 18), with a 30-day May–Jun gap, so the field-year is flagged sparse;
 - peak NDVI 0.87 on Aug 16, season start Jun 20, season end Oct 3;
-- weather is complete (365/365 days), with 417 mm April–September precipitation and 1,828 °C-day season GDD.
+- 417 mm April–September precipitation and 1,828 °C-day season GDD.
 
 Label gaps and sparse sampling rather than smoothing them over.
 

@@ -33,16 +33,19 @@ folder unless the user explicitly asks.
 
 ## Shared-helper rule
 
-Phenology, NDVI-scene, crop-label, and weather/GDD logic lives in
+Phenology, NDVI-scene, crop-label, weather/GDD, and the reusable date-alignment
+workflow (shared axis, alignment, coverage checks, event detection) live in
 `data-pipeline/src/scripts/lib/ndvi_season.py`, not in this generator. Change the
-metric definition there so this dashboard and the NDVI phenology EDA stay in
-lockstep. A change to a helper must keep both generators' outputs deterministic.
+metric or threshold definition there so this dashboard and the NDVI phenology EDA
+stay in lockstep. A change to a helper must keep both generators' outputs
+deterministic.
 
 ## Story rule
 
 Every panel and table must show what the data supports. Label sparse sampling and
-gaps ("about a 30-day May–June gap on the reference field-year") rather than
-smoothing them over. Call out detected heavy rain, hot days, cold spells, NDVI
+gaps (the reference field-year's 48-day Mar–Apr gap and 30-day May–Jun gap)
+rather than smoothing them over, and let the coverage checks report weather
+present/missing days. Call out detected heavy rain, hot days, cold spells, NDVI
 dips, and rapid green-up; never present a cross-sensor rapid change as pure
 canopy change. Do not describe cross-field or cross-year differences here; this
 subskill is single-scope.

@@ -14,9 +14,10 @@ The reference field-year is `il-1` 2023 (Corn), chosen for clean data coverage:
 | Area | 387.2 ha (957 ac) |
 | Crop | Corn (CDL-labeled) |
 | Scenes | 15 scenes (7 Sentinel-2 + 8 Landsat) |
-| Season span | Mar 1 → Nov 12; every month Mar–Nov has a scene |
-| Largest May–Oct gap | ~30 days (mid-May to mid-June) |
-| Weather | 365/365 days, complete |
+| Scene span | Mar 1 → Nov 12; every month Mar–Nov has a scene |
+| Growing-season window | Mar 1 → Nov 30 (275 days) |
+| Weather coverage | 275/275 window days, complete |
+| Largest NDVI gap | 48 days (Mar 1 → Apr 18); a 30-day May–Jun gap too; sparse-flagged |
 
 ## What It Shows
 
@@ -25,8 +26,9 @@ The reference field-year is `il-1` 2023 (Corn), chosen for clean data coverage:
 - **Water supply**: daily precipitation with a cumulative curve.
 - **Heat accumulation**: cumulative GDD with the NDVI scene dates marked.
 - **Daily temperature**: daily min–max temperature band with the mean (`T2M`) line.
-- **Season summary**: crop, area, scene counts, phenology, season water and heat.
-- **Notable events**: heavy rain, hot days, cold spells, NDVI dips, and rapid green-up are detected and called out on the panels (full list in the metrics JSON).
+- **Season summary**: crop, area, scene counts, phenology, coverage checks, season water and heat.
+- **Notable events**: heavy rain, hot days, cold spells, NDVI dips, and rapid green-up are detected within the growing-season window and called out on the panels (full list in the metrics JSON).
+- **Coverage checks**: weather days present/missing over the window and the NDVI scene gaps, with a `sparse` flag when the largest gap is 21+ days. The largest gap is shaded on the Seasonal NDVI panel.
 
 ## Inputs
 
@@ -60,8 +62,8 @@ ${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/field-season-dashboard/output/<run-
 | `field_season_aligned.csv` | table | Daily weather on the field-year date axis, with scene NDVI where present. |
 | `field_season_ndvi.csv` | table | Per-scene NDVI observations for the field-year, by sensor. |
 | `field_season_weather.csv` | table | Daily weather with daily and cumulative GDD and precipitation. |
-| `field_season_metrics.json` | table | Derived phenology metrics, season water/heat totals, and notable events. |
-| `manifest.json` | manifest | Parameters, hashed inputs, scene inventory, artifacts, metrics, events, caveats. |
+| `field_season_metrics.json` | table | Derived phenology metrics, season water/heat totals, coverage checks, and notable events. |
+| `manifest.json` | manifest | Parameters, hashed inputs, scene inventory, artifacts, metrics, coverage, events, caveats. |
 
 All outputs are runtime artifacts and stay out of Git.
 
@@ -71,8 +73,26 @@ All outputs are runtime artifacts and stay out of Git.
 - **Phenology**: season start Jun 20 (DOY 171), season end Oct 3 (DOY 276), season length 105 days; integrated NDVI 62.4 NDVI·days.
 - **Water**: 417 mm April–September precipitation (859 mm annual).
 - **Heat**: 1,828 °C-day April–September GDD (1,985 annual), base 10 °C.
-- **Coverage**: 15 scenes; both sensors through the season, with a ~30-day May–June gap to label rather than smooth.
-- **Notable events (detected)**: heavy rain Aug 5 (51 mm), Feb 22 (39 mm), Mar 3 (37 mm); hot days Jul 27 (37 °C), Jul 28 (36 °C), Jul 26 (35 °C); cold spell Feb 3 (33 d, min −16 °C); NDVI dips May 10 (0.13), Aug 28 (0.53), Oct 2 (0.17); green-up Jun 20 (+0.31 / 11 d, flagged as a sensor change).
+- **Coverage**: 15 scenes on a Mar 1–Nov 30 axis; 275/275 weather days present; largest NDVI gap 48 days (Mar 1 → Apr 18) with a 30-day May–Jun gap — flagged sparse rather than smoothed.
+- **Notable events (growing-season window)**: heavy rain Aug 5 (51 mm), Mar 3 (37 mm), Oct 13 (27 mm); hot days Jul 27 (37 °C), Jul 28 (36 °C), Jul 26 (35 °C); cold spells Mar 14 (8 d, min −6 °C), Mar 18 (5 d, min −9 °C), Nov 28 (8 d, min −8 °C); NDVI dips May 10 (0.13), Aug 28 (0.53), Oct 2 (0.17); green-up Jun 20 (+0.31 / 11 d, flagged as a sensor change), Jul 23, Sep 1.
+
+## Reusable Workflow
+
+The date-aligning logic lives in the shared helpers
+[`data-pipeline/src/scripts/lib/ndvi_season.py`](../../data-pipeline/src/scripts/lib/ndvi_season.py),
+not in this generator, so other reporting scripts can reuse it:
+
+| Helper | Role |
+| --- | --- |
+| `season_axis(year)` | The shared daily growing-season date axis (Mar 1 → Nov 30). |
+| `align_ndvi_weather(weather, ndvi)` | Daily weather on one date axis with a `ndvi_scene` column (mean of same-day scenes). |
+| `scene_gaps(ndvi)` | Gaps between consecutive NDVI scene dates. |
+| `coverage_checks(weather, ndvi, year)` | Basic missing/sparse checks: window days, weather present/missing, NDVI gaps, `ndvi_sparse`. |
+| `detect_events(weather, ndvi, year)` | Notable heavy rain, hot days, cold spells, NDVI dips, and rapid green-up. |
+| `EVENT_THRESHOLDS` | The shared event thresholds every consumer agrees on. |
+
+The generator is a thin consumer: it calls these helpers, then draws the panels
+and writes the tables.
 
 ## Usage
 

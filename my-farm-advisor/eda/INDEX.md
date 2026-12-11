@@ -8,3 +8,4 @@ Open these guides when analyzing agricultural datasets, comparing conditions, or
 - [Time Series Guide](eda-time-series/GUIDE.md) - seasonal and longitudinal views
 - [Visualize Guide](eda-visualize/GUIDE.md) - charts, plots, and dashboards
 - [Grower EDA Story](grower-eda-story/SKILL.md) - static field-boundary, weather, and CDL EDA artifacts
+- [Row Crop Intelligence Dashboard](../row-crop-intelligence/SKILL.md) - interactive grower-level integration of EDA with soil, crop-health, and spatial layers

@@ -26,6 +26,8 @@ fsspec[http]>=2024.3
 matplotlib>=3.8
 seaborn>=0.13
 contextily>=1.6
+# Interactive dashboards (opt-in companion to the static EDA outputs)
+plotly>=5.20
 
 # General utilities
 requests>=2.31

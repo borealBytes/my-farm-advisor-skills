@@ -200,6 +200,21 @@ export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
   --all-growers
 ```
 
+Generate interactive Plotly dashboards for the EDA outputs (self-contained HTML
+companions to the static field EDA, field-season, and phenology artifacts; see
+the
+[plotly-interactive-dashboard](../eda/plotly-interactive-dashboard/SKILL.md)
+subskill). Run the static `field-eda` and `ndvi-phenology-eda` generators first
+so their CSVs exist; `--share-dir` also copies the pages into the dashboard hub:
+
+```bash
+export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
+"${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python" \
+  "${DATA_PIPELINE_DATA_ROOT}/data-pipeline/src/scripts/reporting/generate_interactive_dashboard.py" \
+  --run-name assignment-3 --grower il-grower --field il-1 --year 2023 \
+  --share-dir "${DATA_PIPELINE_DATA_ROOT}/dashboard-share/interactive"
+```
+
 Expand an existing US (CSB) farm by N fields without re-selecting and
 duplicating the fields it already has. The grower/farm directory and
 `farm.json` must already exist (scaffold with

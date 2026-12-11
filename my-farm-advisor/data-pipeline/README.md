@@ -46,6 +46,12 @@ basemap, with click metadata and a field list — render from the same archive
 with `scripts/reporting/generate_grower_web_map.py`; see the
 [grower-web-map](grower-web-map/SKILL.md) subskill.
 
+Interactive Plotly dashboards — self-contained HTML companions to the static
+field EDA, field-season, and NDVI phenology artifacts — render from the same
+archive with `scripts/reporting/generate_interactive_dashboard.py`; see the
+[plotly-interactive-dashboard](../eda/plotly-interactive-dashboard/SKILL.md)
+subskill.
+
 This subskill ships the scripts that build the data-pipeline reports and
 posters. Each runtime host creates its own virtualenv inside the data tree on
 first run; the scripts auto-bootstrap that environment before continuing.

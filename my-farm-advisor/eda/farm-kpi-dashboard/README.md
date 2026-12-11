@@ -1,0 +1,132 @@
+# Farm KPI Dashboard
+
+An interactive, self-contained Plotly KPI dashboard for My Farm Advisor. One
+Python run reads data the pipeline already wrote, rolls it up into headline KPI
+cards with per-grower breakdowns, and writes one HTML page plus a metrics JSON and
+a manifest. It downloads nothing and re-computes no upstream product.
+
+## Why this exists
+
+The farm EDA, field EDA, phenology, soil, and weather outputs each answer one
+question. This subskill answers the roll-up question — "how big is the operation
+and how is it doing?" — in a single page: field count, acreage, average NDVI,
+average rainfall, a soil health score, and sustainability indicators. It is the
+dashboard-companion to the per-topic EDA pages, not a replacement for them.
+
+## KPIs
+
+| KPI | Definition | Coverage |
+| --- | --- | --- |
+| Total field count | distinct fields in `field_metrics.csv` | all fields |
+| Total acreage | sum of `area_acres` (hectares shown alongside) | all fields |
+| Average NDVI | mean of the per-scene values in `seasonal_series.csv`; mean peak NDVI shown alongside | fields with downloaded scenes |
+| Average rainfall | mean `seasonal_precip_mean_mm` (Apr–Sep); mean annual shown alongside | all fields |
+| Soil health score | heuristic composite of SSURGO components (see below) | fields with downloaded soil |
+| Sustainability indicators | rotation diversity and balance, organic matter, erosion and pH health, and seasonal water-vs-heat balance | mixed |
+
+The KPIs do not share one population: field count, acreage, and rainfall cover
+every field, while NDVI and soil cover only the fields with downloaded data. Each
+KPI card and panel carries its own coverage note so the numbers are not
+misleading, and `ne-grower` (boundaries and weather only) shows missing rather
+than being dropped.
+
+## Soil health score
+
+A documented heuristic, 0–100, the mean of five sub-scores:
+
+- **Organic matter** — `min(avg_om_pct / 5, 1) × 100`
+- **pH** — `100 − min(|pH − nearest edge of 6.5–7.0| × 40, 100)`
+- **CEC** — `min(avg_cec / 30, 1) × 100`
+- **Available water** — `min(total_aws_inches / 6, 1) × 100`
+- **Erosion risk** — `low=100`, `moderate=60`, `high=30`
+
+`drainage_class` and `ph_constraint` are shown as flags, not scored. This is a
+heuristic composite of SSURGO summary components, not a validated agronomic
+index.
+
+## Sustainability indicators
+
+Rotation diversity (`cdl_rotation_shannon` against `ln 5`), corn–soy rotation
+balance (`1 − |corn_share − 0.5| × 2`), organic matter, erosion health, pH
+health, and the seasonal water-vs-heat balance (`seasonal_precip_mean_mm` vs
+`gdd_seasonal_mean`). Reference scales are documented in the metrics JSON and the
+GUIDE.
+
+## Inputs
+
+Read from `${DATA_PIPELINE_DATA_ROOT}/data-pipeline`, never downloaded here:
+
+- `eda/field-eda/output/assignment-2/field_metrics.csv` — field count, acreage,
+  precipitation, GDD, rotation columns. Override with `--field-eda-dir`.
+- `eda/ndvi-phenology-eda/output/assignment-3/field_phenology_metrics.csv` and
+  `seasonal_series.csv` — peak and per-scene NDVI. Override with
+  `--phenology-dir`.
+- `growers/<grower>/farms/<farm>/fields/<field>/soil/ssurgo_summary.csv` — the
+  SSURGO summary components behind the soil health score.
+
+Run the static `field-eda` and `ndvi-phenology-eda` generators first so their
+CSVs exist.
+
+## Outputs
+
+```
+${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/farm-kpi-dashboard/output/<run-name>/
+```
+
+| Artifact | Kind | Story |
+| --- | --- | --- |
+| `farm_kpi_dashboard.html` | page | Interactive KPI dashboard: field count, acreage, NDVI, rainfall, soil health, and sustainability. |
+| `farm_kpi_metrics.json` | table | Computed KPI values, per grower and overall, with the soil-score scales. |
+| `manifest.json` | manifest | Parameters, inputs, artifacts, KPI headline, caveats. |
+
+All outputs are runtime artifacts and stay out of Git.
+
+## Usage
+
+```bash
+export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
+cd my-farm-advisor/data-pipeline
+./scripts/install.sh --non-interactive --force-refresh --no-install-deps --persist none
+"${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python" \
+  "${DATA_PIPELINE_DATA_ROOT}/data-pipeline/src/scripts/reporting/generate_farm_kpi_dashboard.py" \
+  --run-name assignment-3 \
+  --share-dir "${DATA_PIPELINE_DATA_ROOT}/dashboard-share/interactive"
+```
+
+The generator prints a JSON summary with the output directory, the share
+directory, and the headline KPI values.
+
+## Linking the hub
+
+`dashboard-share/index.html` carries a **Farm KPI dashboard** card linking
+`interactive/farm_kpi_dashboard.html`, produced with `--share-dir`. The static
+grower maps, farm reports, and the other interactive EDA pages stay where they
+are.
+
+## Verify
+
+```bash
+OUT="${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/farm-kpi-dashboard/output/assignment-3"
+ls -1 "$OUT" | wc -l                                       # 3 files
+grep -c 'Plotly.newPlot' "$OUT/farm_kpi_dashboard.html"    # figure count
+python3 -m json.tool "$OUT/manifest.json" >/dev/null && echo ok
+```
+
+A repeated run with identical inputs produces byte-identical output.
+
+## Known Limits
+
+- The soil health score is a documented heuristic composite, not a validated agronomic index; erosion risk is `moderate` and pH constraint is `none` for every field with soil here, so those sub-scores do not vary.
+- Average NDVI is the mean of cloud-screened scene values — a greenness index, not a biophysical crop variable.
+- Average rainfall pools per-field NASA POWER means; fields sharing a weather cell are not independent samples.
+- The centroid map is schematic (field centroids on a country outline), not a tiled basemap.
+- NDVI and soil cover only the fields with downloaded data; `ne-grower` has neither, so those KPIs are reported as missing.
+- The page is a few megabytes because Plotly.js is inlined; serve it, do not email it. Plotly needs JavaScript enabled.
+
+## See Also
+
+- [SKILL.md](SKILL.md) — routing entrypoint.
+- [GUIDE.md](GUIDE.md) — KPI definitions, panels, determinism, troubleshooting.
+- [INDEX.md](INDEX.md) — file-level navigation.
+- [PROVENANCE.md](PROVENANCE.md) — sources, licences, and policy.
+- [../plotly-interactive-dashboard/README.md](../plotly-interactive-dashboard/README.md) — the per-dashboard interactive companion.

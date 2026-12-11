@@ -52,6 +52,12 @@ archive with `scripts/reporting/generate_interactive_dashboard.py`; see the
 [plotly-interactive-dashboard](../eda/plotly-interactive-dashboard/SKILL.md)
 subskill.
 
+The farm KPI dashboard — one interactive Plotly roll-up of total field count,
+total acreage, average NDVI, average rainfall, a soil health score, and
+sustainability indicators — renders from the same archive with
+`scripts/reporting/generate_farm_kpi_dashboard.py`; see the
+[farm-kpi-dashboard](../eda/farm-kpi-dashboard/SKILL.md) subskill.
+
 This subskill ships the scripts that build the data-pipeline reports and
 posters. Each runtime host creates its own virtualenv inside the data tree on
 first run; the scripts auto-bootstrap that environment before continuing.

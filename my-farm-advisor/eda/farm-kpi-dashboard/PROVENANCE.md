@@ -1,0 +1,95 @@
+# Farm KPI Dashboard Provenance
+
+This file records the sources, licences, and policy decisions for the farm KPI
+dashboard subskill. The generated HTML page, metrics JSON, and manifest are
+runtime artifacts and stay outside this repository.
+
+## What this is
+
+This subskill is a **dashboard companion**, not a replacement. It reads data the
+pipeline and the static EDA subskills already produced and renders one
+interactive KPI roll-up beside them. It does not change, re-run, or supersede any
+static PNG/PDF/CSV output, and it introduces no new data source:
+
+- **Assignment 2** — the field EDA figures and two-page PDF stay canonical
+  ([`../field-eda/SKILL.md`](../field-eda/SKILL.md)); this subskill reads its
+  `field_metrics.csv` for the field-count, acreage, and rainfall KPIs.
+- **Assignment 3** — the NDVI phenology figures stay canonical
+  ([`../ndvi-phenology-eda/SKILL.md`](../ndvi-phenology-eda/SKILL.md)); this
+  subskill reads its `seasonal_series.csv` and `field_phenology_metrics.csv` for
+  the NDVI KPI.
+- **Soil** — the per-field SSURGO summaries are the pipeline's soil product
+  ([`../../soil/ssurgo-soil/GUIDE.md`](../../soil/ssurgo-soil/GUIDE.md)); this
+  subskill derives the soil health score from them.
+
+## Data sources
+
+All upstream data arrives through the same pipeline outputs the static subskills
+use; no new downloads happen here:
+
+- **Field boundaries and metrics** — `eda/field-eda/output/<run-name>/field_metrics.csv`
+  (USDA NASS Crop Sequence Boundaries via the FIBOA GeoParquet mirror, public
+  domain; NASA POWER weather, open, attribution required).
+- **NDVI scenes** — `eda/ndvi-phenology-eda/output/<run-name>/seasonal_series.csv`
+  and `field_phenology_metrics.csv` (Sentinel-2 Copernicus data, Landsat USGS
+  public domain).
+- **Soil** — `growers/<grower>/farms/<farm>/fields/<field>/soil/ssurgo_summary.csv`
+  (USDA NRCS SSURGO, public domain).
+
+See [`../field-eda/PROVENANCE.md`](../field-eda/PROVENANCE.md),
+[`../ndvi-phenology-eda/PROVENANCE.md`](../ndvi-phenology-eda/PROVENANCE.md), and
+[`../../soil/ssurgo-soil/GUIDE.md`](../../soil/ssurgo-soil/GUIDE.md)
+for the full upstream records.
+
+## Derived metrics
+
+- **Soil health score** is a heuristic composite of five SSURGO summary
+  components. The reference scales live in the generator constants and are
+  echoed into `farm_kpi_metrics.json` under `soil_score_scales`. It is a
+  documented heuristic, not a validated agronomic index.
+- **Sustainability display scores** normalise `cdl_rotation_shannon` against
+  `ln(5)` and corn–soy share against an even split. They are context scales, not
+  targets.
+- **Average NDVI** is the mean of cloud-screened scene values, a greenness
+  index, not a biophysical crop variable.
+
+## Plotly
+
+- **Library**: Plotly.py (`plotly>=5.20`), MIT licensed, added to
+  `data-pipeline/requirements.txt`.
+- **Delivery**: Plotly.js is inlined with `plotly.offline.get_plotlyjs()`, so the
+  page is self-contained and needs no CDN. That is why it is a few megabytes.
+- **No external services**: the page does not call Plotly Cloud, Chart Studio, or
+  any chart-hosting service. Grower data stays private.
+
+## Manifest input record
+
+`manifest.json` records what each run used:
+
+- `field_eda` — the input CSV path and its SHA-256.
+- `phenology` — the input CSV path and its SHA-256.
+- `soil` — the count and paths of the SSURGO summary files read.
+- `kpis` — the headline overall KPI values.
+- `caveats` — the shared story caveats.
+
+## Policy decisions
+
+- **Additive.** No static output is modified; this only adds one dashboard page.
+- **No new downloads.** Every input is a persisted pipeline output.
+- **Privacy.** A self-contained page only, no chart-hosting services; the hub
+  links to it the same way it links the private static dashboards.
+- **Runtime-only outputs.** Artifacts are written under
+  `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/farm-kpi-dashboard/output/<run-name>/`
+  and must not be committed.
+- **Determinism.** Explicit `div_id`s, sorted iteration, a fixed palette, and no
+  embedded timestamps make repeated runs byte-identical for a given Plotly
+  version.
+
+## Code
+
+[`../../data-pipeline/src/scripts/reporting/generate_farm_kpi_dashboard.py`](../../data-pipeline/src/scripts/reporting/generate_farm_kpi_dashboard.py)
+was written for this subskill. It follows the path helpers in
+[`../../data-pipeline/src/scripts/lib/paths.py`](../../data-pipeline/src/scripts/lib/paths.py)
+and the reporting conventions of the sibling
+[`generate_interactive_dashboard.py`](../../data-pipeline/src/scripts/reporting/generate_interactive_dashboard.py).
+It is not copied from an external skill.

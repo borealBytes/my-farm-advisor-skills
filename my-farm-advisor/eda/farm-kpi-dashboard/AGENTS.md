@@ -1,0 +1,73 @@
+# Farm KPI Dashboard Local Instructions
+
+## Purpose
+
+This folder owns the interactive farm KPI dashboard subskill: one generator that
+rolls the My Farm Advisor EDA and soil outputs up into one self-contained Plotly
+HTML dashboard and links it from the grower dashboard hub.
+
+## Safe edit scope
+
+Keep edits inside `eda/farm-kpi-dashboard/`, except for the generator at
+`data-pipeline/src/scripts/reporting/generate_farm_kpi_dashboard.py`. Do not
+change sibling EDA guides, the static generators, the data-pipeline runtime
+contract, or root policy from this folder unless the user explicitly asks.
+
+## Read first
+
+- `README.md` for the KPIs and how the hub links the page.
+- `GUIDE.md` for the KPI definitions, soil-score scales, and determinism.
+- `PROVENANCE.md` before changing inputs, sources, or the scales.
+- `../plotly-interactive-dashboard/AGENTS.md` for the sibling companion's rules.
+- `../../data-pipeline/AGENTS.md` for runtime rules.
+
+## Runtime contract
+
+- `DATA_PIPELINE_DATA_ROOT` must be absolute and outside the repository.
+- Write outputs only under
+  `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/farm-kpi-dashboard/output/<run-name>/`.
+- Run the generator from the runtime source copy, never from this checkout.
+- Refresh the runtime source after editing the generator with
+  `install.sh --non-interactive --force-refresh --no-install-deps --persist none`.
+
+## Additive rule
+
+This subskill is additive. Do not modify, replace, or delete the static
+PNG/PDF/CSV artifacts or their generators. Read the static generators' CSVs; do
+not duplicate their analysis logic. Keep each KPI's coverage visible and keep the
+shared caveats with the page.
+
+## Metric rule
+
+- The soil health score is a documented heuristic composite; keep its scales in
+  the generator constants and echo them into `farm_kpi_metrics.json`.
+- Keep KPIs keyed to their existing sources; do not invent a new data source in
+  this folder.
+- Report missing coverage (for example `ne-grower` NDVI and soil) rather than
+  silently dropping a grower.
+
+## Plotly rule
+
+- Keep the page self-contained: inline Plotly.js, no CDN, no Plotly Cloud or any
+  chart-hosting service (grower data is private).
+- Keep runs deterministic: explicit `div_id`s, sorted iteration, a fixed palette,
+  no timestamps.
+
+## Output policy
+
+- HTML page, metrics JSON, and a manifest only; no report or PDF.
+- No new data downloads; read persisted pipeline outputs.
+- Do not commit generated artifacts.
+
+## Validation
+
+- `python3 -m py_compile data-pipeline/src/scripts/reporting/generate_farm_kpi_dashboard.py`
+- A runtime run that produces the HTML page, `farm_kpi_metrics.json`, and `manifest.json`.
+- A repeat run compared by SHA-256 for determinism.
+- `./scripts/validate.sh` from the repository root after documentation changes.
+
+## Keep it small
+
+This is a roll-up meant to be reviewed. Add panels to the existing page, one
+explicit story each, rather than expanding into a live server or a second
+framework.

@@ -215,6 +215,22 @@ export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
   --share-dir "${DATA_PIPELINE_DATA_ROOT}/dashboard-share/interactive"
 ```
 
+Generate the farm KPI dashboard — one interactive Plotly roll-up of total field
+count, total acreage, average NDVI, average rainfall, a soil health score, and
+sustainability indicators (see the
+[farm-kpi-dashboard](../eda/farm-kpi-dashboard/SKILL.md) subskill). It reads the
+same field-EDA and phenology CSVs as the interactive dashboards plus the
+per-field SSURGO summaries, so run those generators first; `--share-dir` also
+copies the page into the dashboard hub:
+
+```bash
+export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
+"${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python" \
+  "${DATA_PIPELINE_DATA_ROOT}/data-pipeline/src/scripts/reporting/generate_farm_kpi_dashboard.py" \
+  --run-name assignment-3 \
+  --share-dir "${DATA_PIPELINE_DATA_ROOT}/dashboard-share/interactive"
+```
+
 Expand an existing US (CSB) farm by N fields without re-selecting and
 duplicating the fields it already has. The grower/farm directory and
 `farm.json` must already exist (scaffold with

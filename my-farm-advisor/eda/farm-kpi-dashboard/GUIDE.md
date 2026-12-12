@@ -60,6 +60,22 @@ These display scores are context, not targets.
 | Sustainability — water vs heat | Scatter | `field_metrics.csv` | Seasonal rainfall against GDD for every field. |
 | Field map — data coverage | `Scattergeo`, no basemap tiles | `field_metrics.csv` centroids | Fields colored by grower; hover shows which of soil/NDVI are available. |
 
+### Exploratory panels
+
+Five panels are added on top of the catalogue above:
+
+| Panel | Figure type | Reads | What it shows |
+| --- | --- | --- | --- |
+| Soil pH distribution | Histogram + point rug | `ssurgo_summary.csv` | Topsoil pH across the soil fields; the 6.5–7.0 ideal band is shaded and the mean marked. |
+| NDVI distribution by field | Box + points | `seasonal_series.csv` | Per-scene NDVI for each field with scenes; the app narrows this to the selected year. |
+| Monthly rainfall trend | Lines per year | daily weather | Monthly total precipitation 2021–2025, averaged over the selected fields; multi-year by design. |
+| Environmental correlations | Heatmap | field EDA + soil + phenology | Pearson r among seasonal/annual rain, GDD, rotation, OM, pH, CEC, AWS, clay, sand, and NDVI; the title reports `n`. |
+| Field ranking | Horizontal bar | field EDA / soil / phenology | Fields ranked by seasonal rainfall (default), acreage, mean NDVI, or soil health; largest at top. |
+
+The pH and correlation panels cover only the fields with soil/NDVI data (six
+fields here), so they are exploratory, not statistical. The rainfall-trend and
+rainfall-ranking panels cover all fields with weather.
+
 ## Flags
 
 | Flag | Default | Meaning |
@@ -73,7 +89,8 @@ These display scores are context, not targets.
 
 ## Live Dash app flags
 
-`farm_kpi_dash_app.py` serves the same KPIs with grower and year callbacks.
+`farm_kpi_dash_app.py` serves the same KPIs with grower, year, and ranking-metric
+callbacks.
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
@@ -83,11 +100,17 @@ These display scores are context, not targets.
 | `--debug` | off | Enable Dash debug mode. |
 | `--data-root` | `$DATA_PIPELINE_DATA_ROOT` | Runtime root, applied before import. |
 
-Year scope: only the NDVI panel (and the map's NDVI-coverage legend) changes with
-the year selector. Field count, acreage, and rainfall are single-epoch field
-metrics, and the soil summaries have no year, so those cards and panels stay
-constant across years. Selecting `ne-grower` alone leaves the NDVI and soil
-panels empty (rendered with "—"), because that grower has no scenes or soil.
+The app also has three in-page controls: a **grower multi-select**, a **year
+selector**, and a **"Rank fields by" dropdown** (seasonal rainfall, acreage, mean
+NDVI, or soil health).
+
+Year scope: only the NDVI panels (the per-grower NDVI bar, the NDVI-by-field box,
+and the map's NDVI-coverage legend) change with the year selector. Field count,
+acreage, and rainfall are single-epoch field metrics, and the soil summaries have
+no year, so those cards and panels stay constant across years. The monthly
+rainfall trend is multi-year by design and ignores the year selector. Selecting
+`ne-grower` alone leaves the NDVI and soil panels empty (rendered with "—"),
+because that grower has no scenes or soil.
 
 ## Determinism
 

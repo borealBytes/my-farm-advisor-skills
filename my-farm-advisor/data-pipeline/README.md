@@ -53,13 +53,14 @@ archive with `scripts/reporting/generate_interactive_dashboard.py`; see the
 subskill.
 
 The farm KPI dashboard — one interactive Plotly roll-up of total field count,
-total acreage, average NDVI, average rainfall, a soil health score, and
-sustainability indicators — renders from the same archive with
-`scripts/reporting/generate_farm_kpi_dashboard.py`; see the
+total acreage, average NDVI, average rainfall, a soil health score,
+sustainability indicators, and exploratory panels (pH distribution, NDVI by
+field, rainfall trend, correlations, and a field ranking) — renders from the same
+archive with `scripts/reporting/generate_farm_kpi_dashboard.py`; see the
 [farm-kpi-dashboard](../eda/farm-kpi-dashboard/SKILL.md) subskill.
 
 An opt-in live version of the same KPI dashboard — a local Plotly Dash server
-with grower and year filters — runs from the same archive with
+with grower, year, and ranking-metric filters — runs from the same archive with
 `scripts/reporting/farm_kpi_dash_app.py`. It is local/dev only (binds
 `127.0.0.1`, no auth) and reuses the shared KPI logic in
 `scripts/lib/farm_kpi.py`; see the

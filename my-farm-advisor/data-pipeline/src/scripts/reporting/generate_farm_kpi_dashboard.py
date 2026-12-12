@@ -16,6 +16,8 @@ KPIs:
     components (organic matter, pH, CEC, available water, erosion risk).
   * Sustainability indicators - rotation diversity and balance, organic matter,
     erosion and pH health, and the seasonal water-vs-heat balance.
+  * Exploratory panels - soil pH distribution, NDVI by field, monthly rainfall
+    trend, environmental correlations, and a field ranking.
 
 Each KPI carries its own coverage label because the KPIs do not share one
 population: field count, acreage, and rainfall cover all fields, while NDVI and
@@ -84,11 +86,16 @@ from farm_kpi import (  # noqa: E402
     SHANNON_MAX,
     _fig_acreage,
     _fig_div,
+    _fig_env_correlation,
+    _fig_field_ranking,
     _fig_fields_acreage,
     _fig_map,
     _fig_ndvi,
+    _fig_ndvi_by_field,
     _fig_rainfall,
+    _fig_rainfall_trend,
     _fig_soil_health_by_field,
+    _fig_soil_ph_distribution,
     _fig_soil_radar,
     _fig_sustainability_rotation,
     _fig_sustainability_soil,
@@ -97,6 +104,7 @@ from farm_kpi import (  # noqa: E402
     _load_fields,
     _load_phenology,
     _load_soil,
+    _load_weather,
     _plotly_bundle,
     _rel,
     _sha256,
@@ -193,7 +201,7 @@ def _page(kpis: dict, blocks: list[str], footer: str) -> str:
 """
 
 
-def build_dashboard(kpis: dict, fields) -> str:
+def build_dashboard(kpis: dict, fields, soil, pheno, series, weather) -> str:
     growers = kpis["growers"]
     soil_fields = kpis["soil_fields"]
     ndvi_fields = kpis["ndvi_fields"]
@@ -233,6 +241,32 @@ def build_dashboard(kpis: dict, fields) -> str:
         "Sustainability — water vs heat",
         "Seasonal rainfall against accumulated heat (GDD) for every field.",
         _fig_water_heat(fields, growers), "kpi_water_heat"))
+    blocks.append(_panel(
+        "Soil pH distribution",
+        "Distribution of topsoil pH across the fields with SSURGO soil data; the shaded "
+        "band marks the 6.5–7.0 ideal range. Only fields with soil are covered.",
+        _fig_soil_ph_distribution(kpis), "kpi_ph_dist"))
+    blocks.append(_panel(
+        "NDVI distribution by field",
+        "Per-scene NDVI for every field with downloaded scenes (all years pooled here; "
+        "the live app narrows this to one year). Only fields with scenes are covered.",
+        _fig_ndvi_by_field(series), "kpi_ndvi_fields"))
+    blocks.append(_panel(
+        "Monthly rainfall trend",
+        "Monthly total precipitation by year, averaged over the fields with weather "
+        "(NASA POWER daily means). This is a multi-year trend.",
+        _fig_rainfall_trend(weather), "kpi_rain_trend"))
+    blocks.append(_panel(
+        "Environmental correlations",
+        "Pearson correlation among field environmental variables, computed on the "
+        "complete-case fields. Small sample — read as exploratory.",
+        _fig_env_correlation(fields, soil, pheno, series), "kpi_env_corr"))
+    blocks.append(_panel(
+        "Field ranking — seasonal rainfall",
+        "Fields ranked by seasonal (Apr–Sep) rainfall; all fields with weather. The live "
+        "app can rank by NDVI, soil health, or acreage instead.",
+        _fig_field_ranking(fields, kpis["soil_scored"], series, "rainfall_seasonal"),
+        "kpi_rank"))
     blocks.append(
         '<section class="panel wide"><h2>Field map — data coverage</h2>'
         '<p class="note">Field centroids colored by grower; hover shows which layers '
@@ -292,9 +326,10 @@ def main(argv: list[str] | None = None) -> int:
     fields = _load_fields(eda_dir)
     soil = _load_soil()
     pheno, series = _load_phenology(pheno_dir)
+    weather = _load_weather()
 
     kpis = compute_kpis(fields, soil, pheno, series)
-    html = build_dashboard(kpis, fields)
+    html = build_dashboard(kpis, fields, soil, pheno, series, weather)
     (out_dir / "farm_kpi_dashboard.html").write_text(html, encoding="utf-8")
 
     metrics_out = {
@@ -321,11 +356,13 @@ def main(argv: list[str] | None = None) -> int:
          "sha256": _sha256(pheno_dir / "field_phenology_metrics.csv")},
         {"kind": "soil", "count": int(len(soil)),
          "files": sorted({p for p in soil["_path"].tolist()}) if not soil.empty else []},
+        {"kind": "weather", "count": int(weather["field_id"].nunique()) if not weather.empty else 0,
+         "files": sorted({p for p in weather["_path"].tolist()}) if not weather.empty else []},
     ]
 
     artifacts = [
         {"file": "farm_kpi_dashboard.html", "kind": "page",
-         "story": "Interactive KPI dashboard: field count, acreage, NDVI, rainfall, soil health, and sustainability."},
+         "story": "Interactive KPI dashboard: field count, acreage, NDVI, rainfall, soil health, sustainability, and exploratory panels (pH distribution, NDVI by field, rainfall trend, correlations, ranking)."},
         {"file": "farm_kpi_metrics.json", "kind": "table",
          "story": "Computed KPI values, per grower and overall, with the soil-score scales."},
     ]

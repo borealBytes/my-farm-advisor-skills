@@ -216,12 +216,13 @@ export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
 ```
 
 Generate the farm KPI dashboard — one interactive Plotly roll-up of total field
-count, total acreage, average NDVI, average rainfall, a soil health score, and
-sustainability indicators (see the
-[farm-kpi-dashboard](../eda/farm-kpi-dashboard/SKILL.md) subskill). It reads the
-same field-EDA and phenology CSVs as the interactive dashboards plus the
-per-field SSURGO summaries, so run those generators first; `--share-dir` also
-copies the page into the dashboard hub:
+count, total acreage, average NDVI, average rainfall, a soil health score,
+sustainability indicators, and exploratory panels (soil pH distribution, NDVI by
+field, monthly rainfall trend, environmental correlations, and a field ranking)
+(see the [farm-kpi-dashboard](../eda/farm-kpi-dashboard/SKILL.md) subskill). It
+reads the same field-EDA and phenology CSVs as the interactive dashboards plus the
+per-field SSURGO summaries and daily weather, so run those generators first;
+`--share-dir` also copies the page into the dashboard hub:
 
 ```bash
 export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
@@ -232,13 +233,13 @@ export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
 ```
 
 Run the opt-in live farm KPI dashboard app — a local Plotly Dash server with
-grower and year filters over the same KPIs (see the
+grower, year, and ranking-metric filters over the same KPIs (see the
 [farm-kpi-dashboard](../eda/farm-kpi-dashboard/SKILL.md) subskill). It loads the
-same field-EDA and phenology CSVs plus the per-field SSURGO summaries at startup,
-so run the generators above first. It is local/dev only: it binds `127.0.0.1`,
-has no authentication, and is not a substitute for the static page. `dash` is
-listed in `data-pipeline/requirements.txt`; install it with the normal installer
-(or `pip install 'dash>=2.17'` into the runtime venv):
+same field-EDA and phenology CSVs plus the per-field SSURGO summaries and daily
+weather at startup, so run the generators above first. It is local/dev only: it
+binds `127.0.0.1`, has no authentication, and is not a substitute for the static
+page. `dash` is listed in `data-pipeline/requirements.txt`; install it with the
+normal installer (or `pip install 'dash>=2.17'` into the runtime venv):
 
 ```bash
 export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime

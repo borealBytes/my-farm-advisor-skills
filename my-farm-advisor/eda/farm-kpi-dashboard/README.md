@@ -52,6 +52,23 @@ health, and the seasonal water-vs-heat balance (`seasonal_precip_mean_mm` vs
 `gdd_seasonal_mean`). Reference scales are documented in the metrics JSON and the
 GUIDE.
 
+## Exploratory panels
+
+Beyond the KPI cards, both surfaces add five exploratory panels:
+
+| Panel | Figure | Reads | What it shows |
+| --- | --- | --- | --- |
+| Soil pH distribution | Histogram + points | `ssurgo_summary.csv` | Topsoil pH across the soil fields, 6.5–7.0 ideal band shaded, mean marked. |
+| NDVI distribution by field | Box + points | `seasonal_series.csv` | Per-scene NDVI for each field with scenes. |
+| Monthly rainfall trend | Lines per year | daily weather | Monthly total precipitation 2021–2025, averaged over fields. |
+| Environmental correlations | Heatmap | field EDA + soil + phenology | Pearson r among environmental variables; small sample. |
+| Field ranking | Bar | field EDA / soil / phenology | Fields ranked by rainfall, NDVI, soil health, or acreage. |
+
+The pH and correlation panels cover only the fields with soil/NDVI data (six
+fields here), so they are exploratory, not statistical; the rainfall-trend and
+rainfall-ranking panels cover all fields with weather. The live Dash app adds the
+field-ranking metric dropdown.
+
 ## Inputs
 
 Read from `${DATA_PIPELINE_DATA_ROOT}/data-pipeline`, never downloaded here:
@@ -63,6 +80,8 @@ Read from `${DATA_PIPELINE_DATA_ROOT}/data-pipeline`, never downloaded here:
   `--phenology-dir`.
 - `growers/<grower>/farms/<farm>/fields/<field>/soil/ssurgo_summary.csv` — the
   SSURGO summary components behind the soil health score.
+- `growers/<grower>/farms/<farm>/fields/<field>/weather/daily_weather.csv` — the
+  per-field NASA POWER daily weather behind the rainfall-trend panel.
 
 Run the static `field-eda` and `ndvi-phenology-eda` generators first so their
 CSVs exist.
@@ -99,10 +118,10 @@ directory, and the headline KPI values.
 ## Live Dash app (opt-in)
 
 The same KPIs are also available as a live local Plotly Dash app — one server
-with a grower multi-select and a year selector that recompute the KPI cards and
-all ten panels. It is additive and **local/dev only**: it binds `127.0.0.1`, has
-no authentication, and the static self-contained page stays the canonical
-deliverable.
+with a grower multi-select, a year selector, and a field-ranking metric dropdown
+that recompute the KPI cards and all fifteen panels. It is additive and
+**local/dev only**: it binds `127.0.0.1`, has no authentication, and the static
+self-contained page stays the canonical deliverable.
 
 ```bash
 export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
@@ -112,9 +131,10 @@ export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
 # then open http://127.0.0.1:8050/
 ```
 
-- **Year scope**: only the NDVI panels (and the map's coverage legend) change
-  with the year; field count, acreage, and rainfall are single-epoch and soil has
-  no year, so the app labels that.
+- **Year scope**: only the NDVI panels (per-grower NDVI bar, NDVI-by-field box,
+  and the map's coverage legend) change with the year; field count, acreage, and
+  rainfall are single-epoch and soil has no year, so the app labels that. The
+  monthly rainfall trend is multi-year by design.
 - **Missing coverage**: `ne-grower` has no NDVI or soil, so those cards/panels
   render empty with an explicit "—".
 - **Shared logic**: both the static page and the app import

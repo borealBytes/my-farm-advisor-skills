@@ -21,6 +21,9 @@ static PNG/PDF/CSV output, and it introduces no new data source:
 - **Soil** — the per-field SSURGO summaries are the pipeline's soil product
   ([`../../soil/ssurgo-soil/GUIDE.md`](../../soil/ssurgo-soil/GUIDE.md)); this
   subskill derives the soil health score from them.
+- **Weather** — the per-field NASA POWER daily weather the pipeline already
+  downloads feeds the exploratory monthly rainfall-trend panel; the subskill adds
+  no download of its own.
 
 ## Data sources
 
@@ -35,6 +38,8 @@ use; no new downloads happen here:
   public domain).
 - **Soil** — `growers/<grower>/farms/<farm>/fields/<field>/soil/ssurgo_summary.csv`
   (USDA NRCS SSURGO, public domain).
+- **Weather** — `growers/<grower>/farms/<farm>/fields/<field>/weather/daily_weather.csv`
+  (NASA POWER daily means, open, attribution required).
 
 See [`../field-eda/PROVENANCE.md`](../field-eda/PROVENANCE.md),
 [`../ndvi-phenology-eda/PROVENANCE.md`](../ndvi-phenology-eda/PROVENANCE.md), and
@@ -52,6 +57,10 @@ for the full upstream records.
   targets.
 - **Average NDVI** is the mean of cloud-screened scene values, a greenness
   index, not a biophysical crop variable.
+- **Exploratory panels** (pH distribution, NDVI by field, rainfall trend,
+  environmental correlation, field ranking) are descriptive. The correlation
+  panel runs on complete-case fields only — six fields here — so it is a
+  screening aid, not a statistical test, and the page labels its sample size.
 
 ## Plotly
 
@@ -73,6 +82,7 @@ for the full upstream records.
 - `field_eda` — the input CSV path and its SHA-256.
 - `phenology` — the input CSV path and its SHA-256.
 - `soil` — the count and paths of the SSURGO summary files read.
+- `weather` — the count and paths of the daily-weather files read.
 - `kpis` — the headline overall KPI values.
 - `caveats` — the shared story caveats.
 

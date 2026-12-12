@@ -4,8 +4,10 @@
 A live companion to the static farm KPI HTML dashboard. It serves the same KPIs
 (total field count, total acreage, average NDVI, average rainfall, a soil health
 score, and sustainability indicators) from the same EDA outputs, but as a running
-Dash server with grower and year callbacks that recompute the KPI cards and every
-figure.
+Dash server with grower, year, and ranking-metric callbacks that recompute the KPI
+cards and every figure. Besides the headline KPIs and per-grower panels it
+includes exploratory panels: soil pH distribution, NDVI distribution by field,
+monthly rainfall trend, environmental correlations, and a field ranking.
 
 This is an opt-in, local/dev-only app: it binds 127.0.0.1 by default, has no
 authentication, and is meant to be run on the machine that holds the runtime data
@@ -14,9 +16,11 @@ tree. It reads data the pipeline has already written and downloads nothing.
 The KPI math and figure builders are shared with the static generator through
 scripts/lib/farm_kpi.py, so both surfaces show identical numbers.
 
-Year scope: only the NDVI panels (and the map's NDVI-coverage legend) change with
-the year selector, because phenology is the only per-year product. Field count,
-acreage, and rainfall are single-epoch field metrics, and soil has no year.
+Year scope: only the NDVI panels (the per-grower NDVI bar, the NDVI-by-field box,
+and the map's NDVI-coverage legend) change with the year selector, because
+phenology is the only per-year product. Field count, acreage, and rainfall are
+single-epoch field metrics, and soil has no year. The monthly rainfall trend is
+multi-year by design, so it too ignores the year selector.
 
 Inputs (read from the canonical runtime tree, never downloaded here):
 
@@ -24,6 +28,7 @@ ${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/field-eda/output/<run-name>/field_m
 ${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/ndvi-phenology-eda/output/<run-name>/
   field_phenology_metrics.csv, seasonal_series.csv
 ${DATA_PIPELINE_DATA_ROOT}/data-pipeline/growers/<grower>/farms/<farm>/fields/<field>/soil/ssurgo_summary.csv
+${DATA_PIPELINE_DATA_ROOT}/data-pipeline/growers/<grower>/farms/<farm>/fields/<field>/weather/daily_weather.csv
 
 Usage:
   export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
@@ -56,12 +61,18 @@ sys.path.insert(0, str(_SCRIPTS / "lib"))
 
 from farm_kpi import (  # noqa: E402
     DATA_ROOT,
+    RANKING_METRICS,
     _fig_acreage,
+    _fig_env_correlation,
+    _fig_field_ranking,
     _fig_fields_acreage,
     _fig_map,
     _fig_ndvi,
+    _fig_ndvi_by_field,
     _fig_rainfall,
+    _fig_rainfall_trend,
     _fig_soil_health_by_field,
+    _fig_soil_ph_distribution,
     _fig_soil_radar,
     _fig_sustainability_rotation,
     _fig_sustainability_soil,
@@ -70,6 +81,7 @@ from farm_kpi import (  # noqa: E402
     _load_fields,
     _load_phenology,
     _load_soil,
+    _load_weather,
     compute_kpis,
 )
 
@@ -98,6 +110,20 @@ PANELS = [
      "Soil quality indicators per grower; only growers with soil data appear.", False),
     ("g-water-heat", "Sustainability — water vs heat",
      "Seasonal rainfall against accumulated heat (GDD) for every field.", False),
+    ("g-ph-dist", "Soil pH distribution",
+     "Distribution of topsoil pH across the selected fields with soil; the shaded band "
+     "marks the 6.5–7.0 ideal range. Only fields with soil are covered.", False),
+    ("g-ndvi-fields", "NDVI distribution by field",
+     "Per-scene NDVI for each selected field with scenes, for the selected year. Only "
+     "fields with downloaded scenes are covered.", False),
+    ("g-rain-trend", "Monthly rainfall trend",
+     "Monthly total precipitation by year, averaged over the selected fields. A multi-year "
+     "trend; the year selector does not collapse it.", False),
+    ("g-corr", "Environmental correlations",
+     "Pearson correlation among field environmental variables for the current selection. "
+     "Small sample — read as exploratory.", False),
+    ("g-rank", "Field ranking",
+     "Fields ranked by the chosen metric (largest at top).", False),
     ("g-map", "Field map — data coverage",
      "Field centroids colored by grower; hover shows which layers are available. "
      "Schematic, not a tiled basemap.", True),
@@ -128,11 +154,15 @@ def selection_frames(growers: list[str], year) -> dict:
     soil_f = _filter_growers(SOIL, "grower_slug", growers)
     pheno_f = _filter_year(_filter_growers(PHENO, "grower", growers), year)
     series_f = _filter_year(_filter_growers(SERIES, "grower", growers), year)
+    weather_f = _filter_growers(WEATHER, "grower_slug", growers)  # multi-year trend
     kpis = compute_kpis(fields_f, soil_f, pheno_f, series_f)
-    return {"fields": fields_f, "kpis": kpis}
+    return {
+        "fields": fields_f, "soil": soil_f, "pheno": pheno_f, "series": series_f,
+        "weather": weather_f, "growers": list(growers), "kpis": kpis,
+    }
 
 
-def build_figure(graph_id: str, sel: dict):
+def build_figure(graph_id: str, sel: dict, rank_metric: str = "rainfall_seasonal"):
     kpis = sel["kpis"]
     fields_f = sel["fields"]
     growers = kpis["growers"]
@@ -154,6 +184,16 @@ def build_figure(graph_id: str, sel: dict):
         return _fig_sustainability_soil(kpis)
     if graph_id == "g-water-heat":
         return _fig_water_heat(fields_f, growers)
+    if graph_id == "g-ph-dist":
+        return _fig_soil_ph_distribution(kpis)
+    if graph_id == "g-ndvi-fields":
+        return _fig_ndvi_by_field(sel["series"])
+    if graph_id == "g-rain-trend":
+        return _fig_rainfall_trend(sel["weather"])
+    if graph_id == "g-corr":
+        return _fig_env_correlation(sel["fields"], sel["soil"], sel["pheno"], sel["series"])
+    if graph_id == "g-rank":
+        return _fig_field_ranking(sel["fields"], kpis["soil_scored"], sel["series"], rank_metric)
     if graph_id == "g-map":
         return _fig_map(fields_f, growers, kpis["soil_fields"], kpis["ndvi_fields"])
     raise KeyError(graph_id)
@@ -193,6 +233,7 @@ SOIL = _load_soil()
 PHENO, SERIES = _load_phenology(
     DATA_ROOT / "eda" / "ndvi-phenology-eda" / "output" / "assignment-3"
 )
+WEATHER = _load_weather()
 
 GROWERS = sorted(str(g) for g in FIELDS["grower_slug"].dropna().unique())
 _years: set[int] = set()
@@ -224,6 +265,14 @@ def _controls() -> html.Div:
                 id="year-select", clearable=False,
                 options=[{"label": str(y), "value": y} for y in YEARS],
                 value=DEFAULT_YEAR,
+            ),
+        ]),
+        html.Div(className="control", children=[
+            html.Label("Rank fields by", className="control-label"),
+            dcc.Dropdown(
+                id="rank-metric", clearable=False,
+                options=[{"label": label, "value": key} for key, label in RANKING_METRICS],
+                value=RANKING_METRICS[0][0],
             ),
         ]),
     ])
@@ -268,13 +317,14 @@ def create_app() -> Dash:
     @app.callback(
         [Output("kpi-cards", "children")]
         + [Output(gid, "figure") for gid in GRAPH_IDS],
-        [Input("grower-select", "value"), Input("year-select", "value")],
+        [Input("grower-select", "value"), Input("year-select", "value"),
+         Input("rank-metric", "value")],
     )
-    def _update(growers, year):
+    def _update(growers, year, rank_metric):
         growers = growers or []
         sel = selection_frames(growers, year)
         return [kpi_cards(sel["kpis"])] + [
-            build_figure(gid, sel) for gid in GRAPH_IDS
+            build_figure(gid, sel, rank_metric) for gid in GRAPH_IDS
         ]
 
     return app
@@ -297,7 +347,7 @@ _INDEX_STRING = """<!DOCTYPE html>
         border:1px solid var(--line); border-radius:999px; padding:5px 12px; margin-bottom:14px; }
       h1 { font-size:28px; margin:0 0 8px; letter-spacing:-.02em; }
       p.lede { color:var(--muted); margin:0; max-width:82ch; }
-      .controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin:20px 0 4px; }
+      .controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin:20px 0 4px; }
       .control { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
       .control-label { display:block; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin-bottom:6px; }
       .kpis { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:20px 0; }

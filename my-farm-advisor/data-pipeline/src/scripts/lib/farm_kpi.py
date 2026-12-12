@@ -64,6 +64,33 @@ CAVEATS = [
     "Average rainfall uses the per-field NASA POWER means the field EDA wrote; fields sharing a weather cell are not independent samples.",
     "Sustainability scores use reference scales (Shannon ln(5), 5% organic matter) for display; they are context, not targets.",
     "ne-grower has boundaries and weather but no downloaded NDVI or soil, so its NDVI and soil KPIs are reported as missing.",
+    "The soil pH distribution and environmental correlation panels cover only the fields with soil and NDVI data here (six fields), so they are exploratory, not statistical.",
+]
+
+# Exploratory-panel helpers (shared by the static page and the Dash app).
+YEAR_COLORS = ["#1F4E79", "#2E8B57", "#B07A1E", "#7A4E9E", "#B5484A"]
+MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+ENV_CORR_LABELS = {
+    "seasonal_precip_mean_mm": "Seasonal rain (mm)",
+    "annual_precip_mean_mm": "Annual rain (mm)",
+    "gdd_seasonal_mean": "Seasonal GDD",
+    "cdl_rotation_shannon": "Rotation diversity",
+    "avg_om_pct": "Organic matter (%)",
+    "avg_ph": "Soil pH",
+    "avg_cec": "CEC",
+    "total_aws_inches": "Available water (in)",
+    "avg_clay_pct": "Clay (%)",
+    "avg_sand_pct": "Sand (%)",
+    "peak_ndvi": "Peak NDVI",
+    "mean_ndvi": "Mean NDVI",
+}
+# Field-ranking metrics: (key, dropdown label). Default is seasonal rainfall.
+RANKING_METRICS = [
+    ("rainfall_seasonal", "Seasonal rainfall"),
+    ("acreage", "Acreage"),
+    ("ndvi", "Mean NDVI"),
+    ("soil_health", "Soil health"),
 ]
 
 
@@ -165,6 +192,29 @@ def _load_phenology(pheno_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
     if metrics is None or metrics.empty:
         raise SystemExit(f"phenology metrics not found: {pheno_dir / 'field_phenology_metrics.csv'}")
     return metrics, (series if series is not None else pd.DataFrame())
+
+
+def _load_weather() -> pd.DataFrame:
+    """Per-field daily weather (NASA POWER) for every field that has it."""
+    frames: list[pd.DataFrame] = []
+    pattern = "*/farms/*/fields/*/weather/daily_weather.csv"
+    keep = {"field_id", "date", "T2M", "PRECTOTCORR"}
+    for path in sorted(GROWERS_ROOT.glob(pattern)):
+        parts = path.parts
+        try:
+            i = parts.index("growers")
+            grower = parts[i + 1]
+            j = parts.index("fields")
+            field_id = parts[j + 1]
+        except (ValueError, IndexError):
+            continue
+        frame = pd.read_csv(path, usecols=lambda c: c in keep)
+        frame["field_id"] = (frame["field_id"].astype(str)
+                             if "field_id" in frame.columns else field_id)
+        frame["grower_slug"] = grower
+        frame["_path"] = str(path)
+        frames.append(frame)
+    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
 
 # --------------------------------------------------------------------------- #
@@ -534,4 +584,198 @@ def _fig_map(fields: pd.DataFrame, growers: list[str],
     fig.update_layout(height=520, template="plotly_white",
                       margin=dict(l=10, r=10, t=10, b=10),
                       legend=dict(orientation="h", y=1.02, x=0))
+    return fig
+
+
+# --------------------------------------------------------------------------- #
+# exploratory panels (shared by the static page and the Dash app)
+# --------------------------------------------------------------------------- #
+
+
+def _fig_soil_ph_distribution(kpis: dict) -> go.Figure:
+    """Distribution of topsoil pH across the fields that have SSURGO soil data."""
+    soil = kpis.get("soil_scored")
+    fig = go.Figure()
+    if soil is not None and not soil.empty and "avg_ph" in soil.columns:
+        ph = soil["avg_ph"].dropna()
+        if not ph.empty:
+            fig.add_trace(go.Histogram(
+                x=ph, nbinsx=8, name="Fields",
+                marker_color="#6B8E23", opacity=0.85,
+                hovertemplate="pH %{x:.2f}<br>%{y} field(s)<extra></extra>",
+            ))
+            fig.add_trace(go.Scatter(
+                x=ph, y=[0] * len(ph), mode="markers", name="Fields",
+                marker=dict(size=12, symbol="line-ns", line=dict(width=2, color="#2E8B57")),
+                text=soil.loc[ph.index, "field_id"].astype(str),
+                hovertemplate="<b>%{text}</b><br>pH %{x:.2f}<extra></extra>",
+            ))
+            fig.add_vrect(x0=PH_IDEAL[0], x1=PH_IDEAL[1], fillcolor="#4E9F3D",
+                          opacity=0.12, line_width=0,
+                          annotation_text="ideal 6.5–7.0", annotation_position="top left")
+            fig.add_vline(x=float(ph.mean()), line_dash="dash", line_color="#B5484A",
+                          annotation_text=f"mean {ph.mean():.2f}", annotation_position="top right")
+    fig.update_layout(height=380, template="plotly_white", bargap=0.05, showlegend=False,
+                      xaxis_title="Soil pH (topsoil average)", yaxis_title="Fields",
+                      margin=dict(l=60, r=20, t=40, b=50))
+    return fig
+
+
+def _fig_ndvi_by_field(series: pd.DataFrame) -> go.Figure:
+    """Per-scene NDVI distribution for each field with downloaded scenes."""
+    fig = go.Figure()
+    if series is not None and not series.empty and "ndvi" in series.columns:
+        growers = sorted(str(g) for g in series["grower"].dropna().unique())
+        for field_id in sorted(series["field_id"].astype(str).unique()):
+            sub = series[series["field_id"].astype(str) == field_id]
+            grower = str(sub["grower"].iloc[0]) if not sub.empty else ""
+            color = _grower_color(growers, grower) if grower in growers else "#6B8E23"
+            fig.add_trace(go.Box(
+                y=sub["ndvi"], name=field_id, boxpoints="all", jitter=0, pointpos=0,
+                marker=dict(size=5, color=color), line=dict(color=color),
+                fillcolor="rgba(0,0,0,0)", hoveron="points",
+                hovertemplate="<b>" + field_id + "</b><br>NDVI %{y:.3f}<extra></extra>",
+            ))
+    fig.update_layout(height=420, template="plotly_white", showlegend=False,
+                      xaxis_title="Field", yaxis_title="NDVI (per scene)",
+                      margin=dict(l=60, r=20, t=30, b=50))
+    return fig
+
+
+def _fig_rainfall_trend(weather: pd.DataFrame) -> go.Figure:
+    """Monthly total precipitation by year, averaged over the supplied fields."""
+    fig = go.Figure()
+    if weather is not None and not weather.empty and "PRECTOTCORR" in weather.columns:
+        w = weather[["field_id", "date", "PRECTOTCORR"]].copy()
+        w["date"] = pd.to_datetime(w["date"], errors="coerce")
+        w = w.dropna(subset=["date", "PRECTOTCORR"])
+        if not w.empty:
+            w["year"] = w["date"].dt.year
+            w["month"] = w["date"].dt.month
+            per_field = w.groupby(["field_id", "year", "month"], as_index=False)["PRECTOTCORR"].sum()
+            monthly = per_field.groupby(["year", "month"], as_index=False)["PRECTOTCORR"].mean()
+            for i, year in enumerate(sorted(int(y) for y in monthly["year"].unique())):
+                sub = monthly[monthly["year"] == year].sort_values("month")
+                fig.add_trace(go.Scatter(
+                    x=sub["month"], y=sub["PRECTOTCORR"], mode="lines+markers", name=str(year),
+                    line=dict(color=YEAR_COLORS[i % len(YEAR_COLORS)], width=2),
+                    customdata=[MONTH_LABELS[m - 1] for m in sub["month"]],
+                    hovertemplate="<b>" + str(year) + "</b> %{customdata}<br>%{y:.0f} mm<extra></extra>",
+                ))
+    fig.update_layout(height=380, template="plotly_white",
+                      xaxis=dict(title="Month", tickmode="array",
+                                 tickvals=list(range(1, 13)), ticktext=MONTH_LABELS),
+                      yaxis_title="Monthly rainfall (mm)",
+                      legend=dict(orientation="h", y=1.02, x=0),
+                      margin=dict(l=60, r=20, t=30, b=50))
+    return fig
+
+
+def env_correlation_table(fields: pd.DataFrame, soil: pd.DataFrame,
+                          pheno: pd.DataFrame, series: pd.DataFrame) -> pd.DataFrame:
+    """Complete-case field-level table of environmental variables for correlation."""
+    if fields is None or fields.empty:
+        return pd.DataFrame()
+    base = fields[["field_id", "seasonal_precip_mean_mm", "annual_precip_mean_mm",
+                   "gdd_seasonal_mean", "cdl_rotation_shannon"]].copy()
+    base["field_id"] = base["field_id"].astype(str)
+    if soil is not None and not soil.empty:
+        scols = [c for c in ("avg_om_pct", "avg_ph", "avg_cec", "total_aws_inches",
+                             "avg_clay_pct", "avg_sand_pct") if c in soil.columns]
+        s = soil[["field_id", *scols]].copy()
+        s["field_id"] = s["field_id"].astype(str)
+        base = base.merge(s, on="field_id", how="inner")
+    if pheno is not None and not pheno.empty:
+        peak = pheno.groupby("field_id")["peak_ndvi"].mean().rename("peak_ndvi").reset_index()
+        peak["field_id"] = peak["field_id"].astype(str)
+        base = base.merge(peak, on="field_id", how="inner")
+    if series is not None and not series.empty:
+        mv = series.groupby("field_id")["ndvi"].mean().rename("mean_ndvi").reset_index()
+        mv["field_id"] = mv["field_id"].astype(str)
+        base = base.merge(mv, on="field_id", how="inner")
+    value_cols = [c for c in base.columns if c != "field_id"]
+    base[value_cols] = base[value_cols].apply(pd.to_numeric, errors="coerce")
+    return base.dropna(subset=value_cols)
+
+
+def _fig_env_correlation(fields: pd.DataFrame, soil: pd.DataFrame,
+                         pheno: pd.DataFrame, series: pd.DataFrame) -> go.Figure:
+    """Pearson correlation heatmap among field environmental variables."""
+    table = env_correlation_table(fields, soil, pheno, series)
+    fig = go.Figure()
+    n = int(len(table))
+    if n >= 2:
+        num = table.drop(columns=["field_id"])
+        corr = num.corr()
+        labels = [ENV_CORR_LABELS.get(c, c) for c in corr.columns]
+        fig.add_trace(go.Heatmap(
+            z=corr.values, x=labels, y=labels, zmin=-1, zmax=1,
+            colorscale="RdBu", reversescale=True,
+            text=[[f"{v:.2f}" for v in row] for row in corr.values],
+            texttemplate="%{text}",
+            hovertemplate="%{y} vs %{x}<br>r = %{z:.2f}<extra></extra>",
+            colorbar=dict(title="r"),
+        ))
+    fig.update_layout(height=560, template="plotly_white",
+                      title=dict(text=f"Pearson r · n={n} fields", font=dict(size=12)),
+                      xaxis=dict(tickangle=-40), yaxis=dict(autorange="reversed"),
+                      margin=dict(l=150, r=20, t=50, b=120))
+    return fig
+
+
+def field_ranking_table(fields: pd.DataFrame, soil_scored: pd.DataFrame,
+                        series: pd.DataFrame, metric: str = "rainfall_seasonal"):
+    """(table, axis-title) ranking fields by the chosen metric, ascending."""
+    if metric == "acreage":
+        if fields is None or fields.empty:
+            return pd.DataFrame(), "Acreage (ac)"
+        t = fields[["field_id", "grower_slug", "area_acres"]].copy()
+        t = t.rename(columns={"area_acres": "value", "grower_slug": "grower"})
+        title = "Acreage (ac)"
+    elif metric == "ndvi":
+        if series is None or series.empty:
+            return pd.DataFrame(), "Mean NDVI"
+        t = series.groupby("field_id").agg(
+            value=("ndvi", "mean"), grower=("grower", "first")).reset_index()
+        title = "Mean NDVI"
+    elif metric == "soil_health":
+        if soil_scored is None or soil_scored.empty:
+            return pd.DataFrame(), "Soil health score (/100)"
+        t = soil_scored[["field_id", "grower_slug", "score"]].copy()
+        t = t.rename(columns={"score": "value", "grower_slug": "grower"})
+        title = "Soil health score (/100)"
+    else:  # rainfall_seasonal
+        if fields is None or fields.empty:
+            return pd.DataFrame(), "Seasonal rainfall (mm)"
+        t = fields[["field_id", "grower_slug", "seasonal_precip_mean_mm"]].copy()
+        t = t.rename(columns={"seasonal_precip_mean_mm": "value", "grower_slug": "grower"})
+        title = "Seasonal rainfall (mm)"
+
+    if "grower" not in t.columns:
+        t = t.rename(columns={"grower_slug": "grower"})
+    t["field_id"] = t["field_id"].astype(str)
+    t["value"] = pd.to_numeric(t["value"], errors="coerce")
+    t = t.dropna(subset=["value"]).sort_values("value", ascending=True)
+    return t, title
+
+
+def _fig_field_ranking(fields: pd.DataFrame, soil_scored: pd.DataFrame,
+                       series: pd.DataFrame, metric: str = "rainfall_seasonal") -> go.Figure:
+    """Fields ranked by a metric (largest at top)."""
+    t, title = field_ranking_table(fields, soil_scored, series, metric)
+    digits = 3 if metric == "ndvi" else 0 if metric == "acreage" else 1
+    fig = go.Figure()
+    if t is not None and not t.empty:
+        growers = sorted(str(g) for g in t["grower"].dropna().unique())
+        fig.add_trace(go.Bar(
+            x=t["value"], y=t["field_id"], orientation="h",
+            marker_color=[_grower_color(growers, str(g)) for g in t["grower"]],
+            text=[_fmt(v, digits) for v in t["value"]], textposition="outside",
+            customdata=[[str(g)] for g in t["grower"]],
+            hovertemplate="<b>%{y}</b><br>" + title + " %{x:,.1f}<br>%{customdata[0]}<extra></extra>",
+        ))
+    height = min(max(380, 20 * max(1, 0 if t is None else len(t)) + 120), 900)
+    fig.update_layout(height=height, template="plotly_white", showlegend=False,
+                      xaxis_title=title, yaxis_title="Field",
+                      margin=dict(l=70, r=30, t=30, b=50))
     return fig

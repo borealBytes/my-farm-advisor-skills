@@ -4,8 +4,10 @@ description: >
   Interactive Plotly farm KPI dashboard for My Farm Advisor. Use when a request
   needs headline farm KPIs (total field count, total acreage, average NDVI,
   average rainfall, a soil health score, and sustainability indicators) in one
-  self-contained HTML page. It reads the field EDA, NDVI phenology, and SSURGO
-  soil outputs the pipeline already wrote; it downloads nothing and re-runs no
+  self-contained HTML page, with exploratory panels (soil pH distribution, NDVI by
+  field, monthly rainfall trend, environmental correlations, and a field ranking).
+  It reads the field EDA, NDVI phenology, SSURGO soil, and daily-weather outputs
+  the pipeline already wrote; it downloads nothing and re-runs no
   upstream product.
 license: Apache-2.0
 metadata:
@@ -64,6 +66,16 @@ static by design.
 Each KPI carries its own coverage label because the KPIs do not share one
 population.
 
+## What It Renders
+
+Beyond the six KPI cards and the per-grower/sustainability panels, both surfaces
+add exploratory panels: a **soil pH distribution**, an **NDVI distribution by
+field**, a **monthly rainfall trend by year**, an **environmental-variable
+correlation heatmap**, and a **field ranking** (the app ranks by rainfall, NDVI,
+soil health, or acreage). The pH and correlation panels cover only the fields
+with soil/NDVI data (six fields here), so they are exploratory, not statistical;
+the rainfall-trend and rainfall-ranking panels cover all fields with weather.
+
 ## Runtime Contract
 
 - `DATA_PIPELINE_DATA_ROOT` is required, absolute, and outside this repository.
@@ -107,12 +119,13 @@ The same KPIs are also available as a live local Plotly Dash app for filtered
 exploration. It is additive and **local/dev only**: it binds `127.0.0.1`, has no
 authentication, and never replaces the static page (which stays canonical).
 
-- **Filters**: a grower multi-select and a year selector drive the KPI cards and
-  all ten `dcc.Graph` panels.
-- **Year scope**: only the NDVI panels (and the map's NDVI-coverage legend)
-  change with the year, because phenology is the only per-year product. Field
-  count, acreage, and rainfall are single-epoch field metrics and soil has no
-  year — the app labels this.
+- **Filters**: a grower multi-select, a year selector, and a field-ranking metric
+  dropdown drive the KPI cards and all fifteen `dcc.Graph` panels.
+- **Year scope**: only the NDVI panels (per-grower NDVI bar, NDVI-by-field box,
+  and the map's NDVI-coverage legend) change with the year, because phenology is
+  the only per-year product. Field count, acreage, and rainfall are single-epoch
+  field metrics and soil has no year — the app labels this. The monthly rainfall
+  trend is multi-year by design and ignores the year selector.
 - **Missing coverage**: `ne-grower` has no NDVI or soil, so those cards and
   panels render empty with an explicit "—" rather than being dropped.
 - **Shared logic**: both the static page and the app import

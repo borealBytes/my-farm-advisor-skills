@@ -5,7 +5,8 @@
 This folder owns the interactive farm KPI dashboard subskill: one generator that
 rolls the My Farm Advisor EDA and soil outputs up into one self-contained Plotly
 HTML dashboard and links it from the grower dashboard hub, plus an opt-in local
-Plotly Dash app that serves the same KPIs with grower and year filters.
+Plotly Dash app that serves the same KPIs with grower, year, and ranking-metric
+filters.
 
 ## Safe edit scope
 
@@ -47,6 +48,16 @@ shared caveats with the page.
   this folder.
 - Report missing coverage (for example `ne-grower` NDVI and soil) rather than
   silently dropping a grower.
+
+## Exploratory-panel rule
+
+- The pH-distribution and environmental-correlation panels run on the fields with
+  soil/NDVI data only (six fields here). Keep them labelled exploratory and show
+  the correlation sample size (`n`); do not present them as statistical tests.
+- The monthly rainfall trend is multi-year by design and ignores the year
+  selector; do not collapse it to a single year.
+- The field-ranking metric is a dropdown input (`RANKING_METRICS` in the shared
+  lib); keep the default seasonal rainfall and keep the metric list in one place.
 
 ## Plotly rule
 

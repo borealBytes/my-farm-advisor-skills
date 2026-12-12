@@ -1,0 +1,72 @@
+{
+  "field": "il-r1",
+  "year": 2022,
+  "crop": {
+    "field_id": "il-r1",
+    "year": "2022",
+    "crop_code": "1",
+    "crop_name": "Corn",
+    "pixel_count": "3676",
+    "pct": "98.68",
+    "crop_source": "cdl"
+  },
+  "sentinel_window": [
+    "2022-03-16",
+    "2022-11-06"
+  ],
+  "sentinel_observations": 9,
+  "sentinel_quality": {
+    "count": 9,
+    "empty_rasters": 0,
+    "max_gap_days": 45,
+    "gap_count_over_30_days": 3
+  },
+  "weather_days": 236,
+  "calendar_days": 236,
+  "missing_weather_dates": [],
+  "missing_required_weather_values": {
+    "PRECTOTCORR": 0,
+    "T2M": 0,
+    "T2M_MAX": 0,
+    "T2M_MIN": 0
+  },
+  "weather_coverage_fraction": 1.0,
+  "precip_total_mm": 630.75,
+  "temperature_max_c": 35.36,
+  "temperature_max_date": "2022-07-23",
+  "temperature_min_c": -5.59,
+  "temperature_min_date": "2022-03-27",
+  "heat_days_ge_30c": 51,
+  "cold_days_le_threshold": 16,
+  "cold_threshold_c": 0.0,
+  "frost_date": "2022-04-19",
+  "gdd_start_rule": "day after last spring Tmin <= cold threshold within season",
+  "cumulative_gdd": 2015.05,
+  "gdd_base_c": 10.0,
+  "fastest_7d_gdd": {
+    "sum": 118.87,
+    "start": "2022-08-02",
+    "end": "2022-08-08"
+  },
+  "ndvi_peak": 0.6214,
+  "ndvi_peak_date": "2022-07-21",
+  "ndvi_fastest_rise": {
+    "from": "2022-06-21",
+    "to": "2022-07-21",
+    "change": 0.2872
+  },
+  "ndvi_largest_dip": {
+    "from": "2022-09-24",
+    "to": "2022-10-09",
+    "change": -0.1782
+  },
+  "wettest_day": {
+    "date": "2022-03-30",
+    "mm": 33.19
+  },
+  "longest_dry_spell": {
+    "start": "2022-09-24",
+    "end": "2022-10-10",
+    "days": 17
+  }
+}

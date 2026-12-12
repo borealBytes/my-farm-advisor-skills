@@ -12,6 +12,30 @@ Use this skill when the request is fundamentally about fields, crops, weather, s
 - Provides both quick guidance docs and scoped agent instructions for repeatable farm workflows.
 - Anchors the farm-specific skill layer that sits on top of an upstream agent runtime (OpenClaw, Hermes, or any harness that reads SKILL.md/AGENTS.md).
 
+## Row Crop Intelligence Dashboard
+
+The reusable [`row-crop-intelligence`](row-crop-intelligence/README.md) skill
+integrates grower-level field boundaries, SSURGO soil summaries, CDL crop
+history, NASA POWER weather, and available NDVI composites into an interactive
+Streamlit dashboard. It uses prior Assignment 1–3 outputs as source data and
+keeps derived tables and map data in the external runtime rather than in Git.
+
+```bash
+export DATA_PIPELINE_DATA_ROOT=/home/coder/my-farm-advisor-runtime
+"$DATA_PIPELINE_DATA_ROOT/data-pipeline/.venv/bin/pip" install \
+  -r my-farm-advisor/row-crop-intelligence/requirements.txt
+"$DATA_PIPELINE_DATA_ROOT/data-pipeline/.venv/bin/python" \
+  my-farm-advisor/row-crop-intelligence/src/build_integrated_dataset.py \
+  --grower-slug illinois-grower
+bash my-farm-advisor/row-crop-intelligence/scripts/run_dashboard.sh \
+  --grower-slug illinois-grower
+```
+
+Dashboard data is generated under
+`${DATA_PIPELINE_DATA_ROOT}/data-pipeline/growers/<grower>/derived/row-crop-intelligence/`.
+See the skill README for dependencies, data coverage, interpretation, and
+validation, and `DASHBOARD_INFO.md` for the supplementary project narrative.
+
 ## Global data coverage (any country, zero accounts)
 
 The pipeline now gives non-US fields the same source lineage as US fields,

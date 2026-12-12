@@ -231,6 +231,22 @@ export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
   --share-dir "${DATA_PIPELINE_DATA_ROOT}/dashboard-share/interactive"
 ```
 
+Run the opt-in live farm KPI dashboard app — a local Plotly Dash server with
+grower and year filters over the same KPIs (see the
+[farm-kpi-dashboard](../eda/farm-kpi-dashboard/SKILL.md) subskill). It loads the
+same field-EDA and phenology CSVs plus the per-field SSURGO summaries at startup,
+so run the generators above first. It is local/dev only: it binds `127.0.0.1`,
+has no authentication, and is not a substitute for the static page. `dash` is
+listed in `data-pipeline/requirements.txt`; install it with the normal installer
+(or `pip install 'dash>=2.17'` into the runtime venv):
+
+```bash
+export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
+"${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python" \
+  "${DATA_PIPELINE_DATA_ROOT}/data-pipeline/src/scripts/reporting/farm_kpi_dash_app.py" \
+  --host 127.0.0.1 --port 8050
+```
+
 Expand an existing US (CSB) farm by N fields without re-selecting and
 duplicating the fields it already has. The grower/farm directory and
 `farm.json` must already exist (scaffold with

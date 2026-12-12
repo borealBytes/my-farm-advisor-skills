@@ -21,7 +21,9 @@ Use this nested EDA subskill to roll the My Farm Advisor EDA outputs up into one
 interactive, self-contained Plotly KPI dashboard: headline cards plus per-grower
 breakdowns for field count, acreage, NDVI, rainfall, soil health, and
 sustainability. It reads data the pipeline already wrote; it does not download
-anything or re-compute an upstream product.
+anything or re-compute an upstream product. It also ships an **optional local
+Plotly Dash app** that serves the same KPIs with grower and year filters (see
+below); the static self-contained page stays the canonical deliverable.
 
 ## Start Here
 
@@ -29,7 +31,9 @@ anything or re-compute an upstream product.
 - Read [GUIDE.md](GUIDE.md) for the KPI definitions, soil-score scales, panels, determinism, and troubleshooting.
 - Read [INDEX.md](INDEX.md) for file-level navigation.
 - Read [PROVENANCE.md](PROVENANCE.md) before changing inputs, sources, or the scales.
-- Open [`../../data-pipeline/src/scripts/reporting/generate_farm_kpi_dashboard.py`](../../data-pipeline/src/scripts/reporting/generate_farm_kpi_dashboard.py) for the generator.
+- Open [`../../data-pipeline/src/scripts/reporting/generate_farm_kpi_dashboard.py`](../../data-pipeline/src/scripts/reporting/generate_farm_kpi_dashboard.py) for the static page generator.
+- Open [`../../data-pipeline/src/scripts/lib/farm_kpi.py`](../../data-pipeline/src/scripts/lib/farm_kpi.py) for the shared KPI math and figure builders.
+- Open [`../../data-pipeline/src/scripts/reporting/farm_kpi_dash_app.py`](../../data-pipeline/src/scripts/reporting/farm_kpi_dash_app.py) for the opt-in local Dash app.
 
 ## When To Use
 
@@ -37,13 +41,15 @@ Use this subskill when a request asks for:
 
 - a single dashboard with total field count, total acreage, average NDVI, average rainfall, soil health, and sustainability indicators;
 - per-grower KPI breakdowns and a soil health score across the fields with soil data;
-- a self-contained interactive HTML page that can be served privately, with no CDN, server, or report/PDF rebuild.
+- a self-contained interactive HTML page that can be served privately, with no CDN, server, or report/PDF rebuild;
+- an opt-in local Plotly Dash app of the same KPIs with grower and year filters.
 
-Do not use it for: a live Dash server or filtered app (a self-contained page is
-static by design); replacing the static PNG/PDF/CSV deliverables (read them, do
+Do not use it for: replacing the static PNG/PDF/CSV deliverables (read them, do
 not edit them); tiled basemap imagery (use
 [`../../data-pipeline/grower-web-map/SKILL.md`](../../data-pipeline/grower-web-map/SKILL.md)
-for the Leaflet grower maps); or re-downloading or re-computing data.
+for the Leaflet grower maps); or re-downloading or re-computing data. For a
+filtered live view, use the opt-in Dash app below — the self-contained page stays
+static by design.
 
 ## What It Renders
 
@@ -94,6 +100,35 @@ export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
   "${DATA_PIPELINE_DATA_ROOT}/data-pipeline/src/scripts/reporting/generate_farm_kpi_dashboard.py" \
   --run-name assignment-3 --share-dir "${DATA_PIPELINE_DATA_ROOT}/dashboard-share/interactive"
 ```
+
+## Live Dash app (opt-in)
+
+The same KPIs are also available as a live local Plotly Dash app for filtered
+exploration. It is additive and **local/dev only**: it binds `127.0.0.1`, has no
+authentication, and never replaces the static page (which stays canonical).
+
+- **Filters**: a grower multi-select and a year selector drive the KPI cards and
+  all ten `dcc.Graph` panels.
+- **Year scope**: only the NDVI panels (and the map's NDVI-coverage legend)
+  change with the year, because phenology is the only per-year product. Field
+  count, acreage, and rainfall are single-epoch field metrics and soil has no
+  year — the app labels this.
+- **Missing coverage**: `ne-grower` has no NDVI or soil, so those cards and
+  panels render empty with an explicit "—" rather than being dropped.
+- **Shared logic**: both the static page and the app import
+  [`../../data-pipeline/src/scripts/lib/farm_kpi.py`](../../data-pipeline/src/scripts/lib/farm_kpi.py),
+  so they show identical numbers.
+- **Dependency**: `dash>=2.17` is listed in `data-pipeline/requirements.txt`.
+
+```bash
+export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
+"${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python" \
+  "${DATA_PIPELINE_DATA_ROOT}/data-pipeline/src/scripts/reporting/farm_kpi_dash_app.py" \
+  --host 127.0.0.1 --port 8050
+```
+
+Then open `http://127.0.0.1:8050/`. Flags: `--run-name` (informational),
+`--data-root`, `--host`, `--port`, `--debug`.
 
 ## Story Contract
 

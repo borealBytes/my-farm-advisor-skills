@@ -71,6 +71,24 @@ These display scores are context, not targets.
 | `--out-dir` | runtime default | Absolute output override. |
 | `--data-root` | `$DATA_PIPELINE_DATA_ROOT` | Runtime root, applied before import. |
 
+## Live Dash app flags
+
+`farm_kpi_dash_app.py` serves the same KPIs with grower and year callbacks.
+
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `--run-name` | none | Informational only; the data dirs default to `assignment-2`/`assignment-3`. |
+| `--host` | `127.0.0.1` | Bind host (local/dev only). |
+| `--port` | `8050` | Bind port. |
+| `--debug` | off | Enable Dash debug mode. |
+| `--data-root` | `$DATA_PIPELINE_DATA_ROOT` | Runtime root, applied before import. |
+
+Year scope: only the NDVI panel (and the map's NDVI-coverage legend) changes with
+the year selector. Field count, acreage, and rainfall are single-epoch field
+metrics, and the soil summaries have no year, so those cards and panels stay
+constant across years. Selecting `ne-grower` alone leaves the NDVI and soil
+panels empty (rendered with "—"), because that grower has no scenes or soil.
+
 ## Determinism
 
 The outputs are byte-identical across repeated runs because:
@@ -98,6 +116,10 @@ the file hash; that is expected.
 - **`ModuleNotFoundError: plotly`** — install the runtime requirements; `plotly`
   is listed in `data-pipeline/requirements.txt`. Re-run the installer without
   `--no-install-deps`, or `pip install 'plotly>=5.20'` into the runtime venv.
+- **`ModuleNotFoundError: dash` (Dash app)** — `dash` is listed in
+  `data-pipeline/requirements.txt`; re-run the installer without
+  `--no-install-deps`, or `pip install 'dash>=2.17'` into the runtime venv.
+- **Dash app port already in use** — pick another port with `--port`.
 - **Huge file** — expected; the inlined Plotly bundle dominates the size.
 
 ## Related

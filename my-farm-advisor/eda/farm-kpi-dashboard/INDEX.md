@@ -4,15 +4,17 @@ File-level navigation for the farm KPI dashboard subskill.
 
 ## Entry points
 
-- [SKILL.md](SKILL.md) — routing entrypoint: when to use, scope, runtime contract, output policy.
-- [README.md](README.md) — overview, KPIs, inputs, outputs, usage, linking the hub.
-- [GUIDE.md](GUIDE.md) — KPI definitions, soil-score scales, panels, determinism, troubleshooting.
+- [SKILL.md](SKILL.md) — routing entrypoint: when to use, scope, runtime contract, output policy, live Dash app.
+- [README.md](README.md) — overview, KPIs, inputs, outputs, usage, live Dash app, linking the hub.
+- [GUIDE.md](GUIDE.md) — KPI definitions, soil-score scales, panels, flags, determinism, troubleshooting.
 - [PROVENANCE.md](PROVENANCE.md) — sources, licences, and policy.
 - [AGENTS.md](AGENTS.md) — local editing rules for this subskill.
 
 ## Code
 
-- [`../../data-pipeline/src/scripts/reporting/generate_farm_kpi_dashboard.py`](../../data-pipeline/src/scripts/reporting/generate_farm_kpi_dashboard.py) — the generator.
+- [`../../data-pipeline/src/scripts/reporting/generate_farm_kpi_dashboard.py`](../../data-pipeline/src/scripts/reporting/generate_farm_kpi_dashboard.py) — the static page generator.
+- [`../../data-pipeline/src/scripts/reporting/farm_kpi_dash_app.py`](../../data-pipeline/src/scripts/reporting/farm_kpi_dash_app.py) — the opt-in local Plotly Dash app.
+- [`../../data-pipeline/src/scripts/lib/farm_kpi.py`](../../data-pipeline/src/scripts/lib/farm_kpi.py) — shared KPI math and figure builders imported by both.
 - [`../../data-pipeline/src/scripts/lib/paths.py`](../../data-pipeline/src/scripts/lib/paths.py) — runtime path helpers the generator uses.
 
 ## Runtime outputs

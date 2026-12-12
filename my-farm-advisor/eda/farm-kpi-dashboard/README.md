@@ -96,6 +96,34 @@ cd my-farm-advisor/data-pipeline
 The generator prints a JSON summary with the output directory, the share
 directory, and the headline KPI values.
 
+## Live Dash app (opt-in)
+
+The same KPIs are also available as a live local Plotly Dash app — one server
+with a grower multi-select and a year selector that recompute the KPI cards and
+all ten panels. It is additive and **local/dev only**: it binds `127.0.0.1`, has
+no authentication, and the static self-contained page stays the canonical
+deliverable.
+
+```bash
+export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
+"${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python" \
+  "${DATA_PIPELINE_DATA_ROOT}/data-pipeline/src/scripts/reporting/farm_kpi_dash_app.py" \
+  --host 127.0.0.1 --port 8050
+# then open http://127.0.0.1:8050/
+```
+
+- **Year scope**: only the NDVI panels (and the map's coverage legend) change
+  with the year; field count, acreage, and rainfall are single-epoch and soil has
+  no year, so the app labels that.
+- **Missing coverage**: `ne-grower` has no NDVI or soil, so those cards/panels
+  render empty with an explicit "—".
+- **Shared logic**: both the static page and the app import
+  [`../../data-pipeline/src/scripts/lib/farm_kpi.py`](../../data-pipeline/src/scripts/lib/farm_kpi.py),
+  so the numbers are identical.
+- **Dependency**: `dash>=2.17`, listed in `data-pipeline/requirements.txt`.
+- **Not a replacement**: the app serves an ephemeral process and is never
+  committed; the HTML page, JSON, and manifest are the deliverables.
+
 ## Linking the hub
 
 `dashboard-share/index.html` carries a **Farm KPI dashboard** card linking

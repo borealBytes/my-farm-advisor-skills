@@ -57,10 +57,14 @@ for the full upstream records.
 
 - **Library**: Plotly.py (`plotly>=5.20`), MIT licensed, added to
   `data-pipeline/requirements.txt`.
-- **Delivery**: Plotly.js is inlined with `plotly.offline.get_plotlyjs()`, so the
-  page is self-contained and needs no CDN. That is why it is a few megabytes.
-- **No external services**: the page does not call Plotly Cloud, Chart Studio, or
-  any chart-hosting service. Grower data stays private.
+- **Delivery (static page)**: Plotly.js is inlined with
+  `plotly.offline.get_plotlyjs()`, so the page is self-contained and needs no CDN.
+  That is why it is a few megabytes.
+- **Dash app (opt-in)**: `dash>=2.17` (MIT licensed) is added to
+  `data-pipeline/requirements.txt` for the optional local app. Dash serves its own
+  Plotly.js assets from the installed package — still no CDN.
+- **No external services**: neither the page nor the app calls Plotly Cloud,
+  Chart Studio, or any chart-hosting service. Grower data stays private.
 
 ## Manifest input record
 
@@ -77,7 +81,9 @@ for the full upstream records.
 - **Additive.** No static output is modified; this only adds one dashboard page.
 - **No new downloads.** Every input is a persisted pipeline output.
 - **Privacy.** A self-contained page only, no chart-hosting services; the hub
-  links to it the same way it links the private static dashboards.
+  links to it the same way it links the private static dashboards. The optional
+  Dash app is local/dev only — it binds `127.0.0.1` and has no authentication — so
+  it is not exposed publicly.
 - **Runtime-only outputs.** Artifacts are written under
   `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/farm-kpi-dashboard/output/<run-name>/`
   and must not be committed.
@@ -88,8 +94,13 @@ for the full upstream records.
 ## Code
 
 [`../../data-pipeline/src/scripts/reporting/generate_farm_kpi_dashboard.py`](../../data-pipeline/src/scripts/reporting/generate_farm_kpi_dashboard.py)
-was written for this subskill. It follows the path helpers in
+was written for this subskill. The KPI math, soil-score scales, and figure
+builders live in the shared
+[`../../data-pipeline/src/scripts/lib/farm_kpi.py`](../../data-pipeline/src/scripts/lib/farm_kpi.py),
+which both the static generator and the opt-in app
+([`../../data-pipeline/src/scripts/reporting/farm_kpi_dash_app.py`](../../data-pipeline/src/scripts/reporting/farm_kpi_dash_app.py))
+import. They follow the path helpers in
 [`../../data-pipeline/src/scripts/lib/paths.py`](../../data-pipeline/src/scripts/lib/paths.py)
 and the reporting conventions of the sibling
 [`generate_interactive_dashboard.py`](../../data-pipeline/src/scripts/reporting/generate_interactive_dashboard.py).
-It is not copied from an external skill.
+None of it is copied from an external skill.

@@ -58,6 +58,14 @@ sustainability indicators — renders from the same archive with
 `scripts/reporting/generate_farm_kpi_dashboard.py`; see the
 [farm-kpi-dashboard](../eda/farm-kpi-dashboard/SKILL.md) subskill.
 
+An opt-in live version of the same KPI dashboard — a local Plotly Dash server
+with grower and year filters — runs from the same archive with
+`scripts/reporting/farm_kpi_dash_app.py`. It is local/dev only (binds
+`127.0.0.1`, no auth) and reuses the shared KPI logic in
+`scripts/lib/farm_kpi.py`; see the
+[farm-kpi-dashboard](../eda/farm-kpi-dashboard/SKILL.md) subskill's "Live Dash
+app" section.
+
 This subskill ships the scripts that build the data-pipeline reports and
 posters. Each runtime host creates its own virtualenv inside the data tree on
 first run; the scripts auto-bootstrap that environment before continuing.

@@ -4,7 +4,8 @@
 
 This folder owns the interactive farm KPI dashboard subskill: one generator that
 rolls the My Farm Advisor EDA and soil outputs up into one self-contained Plotly
-HTML dashboard and links it from the grower dashboard hub.
+HTML dashboard and links it from the grower dashboard hub, plus an opt-in local
+Plotly Dash app that serves the same KPIs with grower and year filters.
 
 ## Safe edit scope
 
@@ -16,8 +17,9 @@ contract, or root policy from this folder unless the user explicitly asks.
 ## Read first
 
 - `README.md` for the KPIs and how the hub links the page.
-- `GUIDE.md` for the KPI definitions, soil-score scales, and determinism.
+- `GUIDE.md` for the KPI definitions, soil-score scales, determinism, and the app flags.
 - `PROVENANCE.md` before changing inputs, sources, or the scales.
+- `../../data-pipeline/src/scripts/lib/farm_kpi.py` for the shared KPI math and figures.
 - `../plotly-interactive-dashboard/AGENTS.md` for the sibling companion's rules.
 - `../../data-pipeline/AGENTS.md` for runtime rules.
 
@@ -53,6 +55,15 @@ shared caveats with the page.
 - Keep runs deterministic: explicit `div_id`s, sorted iteration, a fixed palette,
   no timestamps.
 
+## Dash app rule
+
+- The Dash app is **opt-in and local/dev only**: bind `127.0.0.1`, no
+  authentication, never expose it publicly or replace the static page with it.
+- Keep the KPI math in one place: the app and the static generator must both
+  import `data-pipeline/src/scripts/lib/farm_kpi.py`; do not fork the figures.
+- The app serves an ephemeral process; it produces no committed artifact. Keep
+  `dash>=2.17` in `data-pipeline/requirements.txt`.
+
 ## Output policy
 
 - HTML page, metrics JSON, and a manifest only; no report or PDF.
@@ -62,12 +73,15 @@ shared caveats with the page.
 ## Validation
 
 - `python3 -m py_compile data-pipeline/src/scripts/reporting/generate_farm_kpi_dashboard.py`
+- `python3 -m py_compile data-pipeline/src/scripts/reporting/farm_kpi_dash_app.py`
 - A runtime run that produces the HTML page, `farm_kpi_metrics.json`, and `manifest.json`.
 - A repeat run compared by SHA-256 for determinism.
+- A Dash smoke check: start the app on `127.0.0.1`, confirm `GET /` returns 200, and exercise one callback.
 - `./scripts/validate.sh` from the repository root after documentation changes.
 
 ## Keep it small
 
 This is a roll-up meant to be reviewed. Add panels to the existing page, one
-explicit story each, rather than expanding into a live server or a second
-framework.
+explicit story each. The live Dash app is a bounded, opt-in filter surface over
+the same KPIs — not a second analytics framework; keep it local/dev only and do
+not let it drift from the shared KPI math.

@@ -28,6 +28,8 @@ seaborn>=0.13
 contextily>=1.6
 # Interactive dashboards (opt-in companion to the static EDA outputs)
 plotly>=5.20
+# Live farm KPI dashboard app (opt-in, local/dev only; see farm-kpi-dashboard subskill)
+dash>=2.17
 
 # General utilities
 requests>=2.31

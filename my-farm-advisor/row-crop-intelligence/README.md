@@ -121,7 +121,9 @@ Generated runtime data stays outside Git.
 - **Weather and climate:** monthly rainfall and temperature from daily weather.
 - **Water balance:** daily per-field screening estimates of soil-water storage,
   precipitation, reference ET₀, crop ETc, and unmet ET, with assumptions visible
-  beside the results.
+  beside the results. ET₀ uses FAO-56 Penman–Monteith with daily temperature,
+  humidity, wind, and solar-radiation inputs; fields with missing required inputs
+  remain unavailable.
 - **Crop health and rotation:** seasonal NDVI pixel distributions and acquisition-date
   NDVI time series, plus CDL-derived rotation history. Seasonal NDVI uses valid,
   field-masked satellite pixels acquired April 1–October 31.

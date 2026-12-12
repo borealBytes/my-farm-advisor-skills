@@ -352,6 +352,9 @@ class IntegrationTests(unittest.TestCase):
             "T2M": 22.0,
             "T2M_MAX": 28.0,
             "T2M_MIN": 16.0,
+            "RH2M": 60.0,
+            "WS10M": 2.5,
+            "ALLSKY_SFC_SW_DWN": 20.0,
         })
         weather.loc[weather.date.eq(pd.Timestamp("2023-04-01")), "PRECTOTCORR"] = 100.0
         weather.loc[weather.date.eq(pd.Timestamp("2023-10-31")), "PRECTOTCORR"] = 20.0
@@ -381,6 +384,9 @@ class IntegrationTests(unittest.TestCase):
             "T2M": 20.0,
             "T2M_MAX": 25.0,
             "T2M_MIN": 15.0,
+            "RH2M": 60.0,
+            "WS10M": 2.0,
+            "ALLSKY_SFC_SW_DWN": 18.0,
         })
         missing_date = pd.Timestamp("2024-06-15")
         weather.loc[weather.date.eq(missing_date), "PRECTOTCORR"] = np.nan
@@ -405,11 +411,63 @@ class IntegrationTests(unittest.TestCase):
             "T2M": [20.0, 20.0],
             "T2M_MAX": [25.0, 25.0],
             "T2M_MIN": [15.0, 15.0],
+            "RH2M": [60.0, 60.0],
+            "WS10M": [2.0, 2.0],
+            "ALLSKY_SFC_SW_DWN": [18.0, 18.0],
         })
 
         self.assertTrue(simulate_field_water_balance(weather, None, "Corn", year=2023).empty)
         unsupported = simulate_field_water_balance(weather, 2.0, "Wheat", year=2023)
         self.assertTrue(unsupported.empty)
+
+    def test_fao56_penman_monteith_reference_et_uses_required_inputs(self) -> None:
+        import numpy as np
+        import pandas as pd
+        from row_crop_dashboard import reference_et0_fao56_penman_monteith
+
+        weather = pd.DataFrame([{
+            "date": "2023-07-15",
+            "latitude": 42.0,
+            "T2M": 20.0,
+            "T2M_MAX": 25.0,
+            "T2M_MIN": 15.0,
+            "RH2M": 60.0,
+            "WS10M": 2.0,
+            "ALLSKY_SFC_SW_DWN": 18.0,
+        }])
+        et0 = reference_et0_fao56_penman_monteith(weather)
+
+        self.assertTrue(np.isfinite(et0.iloc[0]))
+        self.assertGreater(et0.iloc[0], 0.0)
+        self.assertLess(et0.iloc[0], 10.0)
+        self.assertAlmostEqual(et0.iloc[0], 4.3, delta=0.8)
+
+        missing = weather.drop(columns=["RH2M"])
+        self.assertTrue(reference_et0_fao56_penman_monteith(missing).isna().all())
+
+    def test_water_balance_missing_fao_weather_keeps_bucket_unavailable(self) -> None:
+        import numpy as np
+        import pandas as pd
+        from row_crop_dashboard import simulate_field_water_balance
+
+        weather = pd.DataFrame({
+            "date": pd.date_range("2024-04-01", periods=214, freq="D"),
+            "PRECTOTCORR": 1.0,
+            "T2M": 20.0,
+            "T2M_MAX": 25.0,
+            "T2M_MIN": 15.0,
+            "RH2M": 60.0,
+            "WS10M": 2.0,
+            "ALLSKY_SFC_SW_DWN": 18.0,
+        })
+        weather.loc[20, "WS10M"] = np.nan
+
+        daily = simulate_field_water_balance(weather, 3.0, "Corn", year=2024)
+
+        self.assertTrue(daily.et0_mm.iloc[:20].notna().all())
+        self.assertTrue(np.isnan(daily.et0_mm.iloc[20]))
+        self.assertTrue(daily.et0_mm.iloc[21:].notna().all())
+        self.assertTrue(daily.storage_mm.iloc[20:].isna().all())
 
     def test_water_balance_plot_distinguishes_reference_et_from_crop_et(self) -> None:
         import pandas as pd

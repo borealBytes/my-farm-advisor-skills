@@ -122,12 +122,22 @@ unavailable.
 ### Water balance screening estimate
 
 The water-balance tab requires a complete April 1–October 31 daily series for
-the selected year. It estimates reference ET (`ET0`) with Hargreaves-Samani from
-NASA POWER daily mean, maximum, and minimum temperatures and astronomical
-radiation calculated from day of year and field-boundary latitude. Estimated
-crop ET (`ETc`) is `ET0 × Kc`; supported crop labels are Corn and Soybeans, using
-generic date-based rise/peak/decline curves rather than planting dates or
-observed growth stages.
+the selected year. It estimates grass-reference ET (`ET0`) with the FAO-56
+Penman–Monteith daily equation using NASA POWER daily mean, maximum, and minimum
+temperature, mean relative humidity, 10 m wind speed, and all-sky shortwave
+radiation. Wind speed is adjusted from 10 m to the FAO 2 m reference height.
+Extraterrestrial radiation is calculated from day of year and field latitude;
+clear-sky radiation assumes zero elevation, and the psychrometric constant uses
+standard sea-level pressure because field elevation is unavailable. Actual vapor
+pressure is estimated from mean relative humidity and saturation vapor pressure
+at mean temperature. These gridded-weather estimates are not local station
+measurements. ET₀ is unavailable on days with missing or invalid required inputs;
+the bucket state becomes unknown on that day and stays unknown for the rest of
+the season rather than carrying storage across the gap. There is no
+temperature-only fallback.
+Estimated crop ET (`ETc`) is `ET0 × Kc`; supported crop labels are Corn and
+Soybeans, using generic date-based rise/peak/decline curves rather than planting
+dates or observed growth stages.
 
 The single root-zone bucket uses field `total_aws_inches` as capacity, starts at
 50% of capacity, treats 80% of precipitation as effective, and reports water
@@ -140,10 +150,10 @@ distinguishes estimated reference ET₀ from crop ETc (`ET0 × Kc`).
 The model does not include irrigation, runoff, snowmelt, calibrated rooting
 depth, crop-stage observations, or field-calibrated coefficients. Its outputs
 are comparative screening estimates, not measured soil moisture, predicted
-yield, diagnosed crop stress, or irrigation prescriptions. Missing daily
-weather creates an unknown bucket state from that day onward; seasonal summary
-metrics are withheld unless all 214 days are valid. Fields with missing/non-
-positive soil storage or unsupported crop labels remain unavailable.
+yield, diagnosed crop stress, or irrigation prescriptions. Seasonal summary
+metrics are withheld unless all 214 days and required weather variables are
+valid. Fields with missing/non-positive soil storage, incomplete required
+weather, or unsupported crop labels remain unavailable.
 
 ## Analytical interpretation
 

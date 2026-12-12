@@ -40,7 +40,8 @@ COLORS = {
 ESTIMATED_GROWING_SEASON_START = (4, 1)
 ESTIMATED_GROWING_SEASON_END = (10, 31)
 WATER_BALANCE_REQUIRED_WEATHER = (
-    "PRECTOTCORR", "T2M", "T2M_MAX", "T2M_MIN",
+    "PRECTOTCORR", "T2M", "T2M_MAX", "T2M_MIN", "RH2M", "WS10M",
+    "ALLSKY_SFC_SW_DWN",
 )
 WATER_BALANCE_CROP_KC = {"corn": 1.15, "soybeans": 1.00}
 WATER_BALANCE_INITIAL_STORAGE_FRACTION = 0.5
@@ -628,26 +629,34 @@ def add_gdd_columns(weather: pd.DataFrame, base_temperature_c: float = 10.0) -> 
     return result
 
 
-def reference_et0_hargreaves(weather: pd.DataFrame) -> pd.Series:
-    """Estimate daily reference ET0 (mm/day) using Hargreaves-Samani.
+def reference_et0_fao56_penman_monteith(weather: pd.DataFrame) -> pd.Series:
+    """Estimate daily grass-reference ET0 (mm/day) using FAO-56 PM.
 
-    This intentionally uses daily mean/max/min temperature and extraterrestrial
-    radiation, avoiding unsupported claims that NASA POWER shortwave radiation
-    is net radiation or that a simplified Penman-Monteith implementation is
-    calibrated to local station observations.
+    NASA POWER daily mean/min/max temperature, mean relative humidity, 10 m
+    wind, and all-sky shortwave radiation are used. Wind is converted from 10 m
+    to the FAO reference height of 2 m. Extraterrestrial and clear-sky radiation
+    are calculated for the field latitude; elevation is unavailable, so the
+    standard sea-level pressure/psychrometric constant and zero-elevation
+    clear-sky radiation approximation are used. Missing required inputs remain
+    unavailable; there is no temperature-only fallback.
     """
-    required = {"date", "T2M", "T2M_MAX", "T2M_MIN"}
+    required = {
+        "date", "T2M", "T2M_MAX", "T2M_MIN", "RH2M", "WS10M",
+        "ALLSKY_SFC_SW_DWN",
+    }
     if not required.issubset(weather.columns):
         return pd.Series(np.nan, index=weather.index, dtype="float64", name="et0_mm")
     dates = pd.to_datetime(weather["date"], errors="coerce")
     tmean = pd.to_numeric(weather["T2M"], errors="coerce")
     tmax = pd.to_numeric(weather["T2M_MAX"], errors="coerce")
     tmin = pd.to_numeric(weather["T2M_MIN"], errors="coerce")
+    rh_mean = pd.to_numeric(weather["RH2M"], errors="coerce")
+    wind_10m = pd.to_numeric(weather["WS10M"], errors="coerce")
+    solar_radiation = pd.to_numeric(weather["ALLSKY_SFC_SW_DWN"], errors="coerce")
     latitude = pd.to_numeric(weather.get("latitude", pd.Series(np.nan, index=weather.index)), errors="coerce")
     if latitude.isna().all():
         latitude = pd.Series(40.0, index=weather.index)
     day_of_year = dates.dt.day_of_year.astype("float64")
-    delta_temp = (tmax - tmin).clip(lower=0)
     inverse_distance = 1 + 0.033 * np.cos(2 * np.pi * day_of_year / 365.0)
     solar_declination = 0.409 * np.sin(2 * np.pi * day_of_year / 365.0 - 1.39)
     sunset_angle = np.arccos(
@@ -658,10 +667,50 @@ def reference_et0_hargreaves(weather: pd.DataFrame) -> pd.Series:
         * (sunset_angle * np.sin(np.deg2rad(latitude)) * np.sin(solar_declination)
            + np.cos(np.deg2rad(latitude)) * np.cos(solar_declination) * np.sin(sunset_angle))
     )
-    et0 = 0.0023 * (tmean + 17.8) * np.sqrt(delta_temp) * extraterrestrial_radiation
+    # FAO-56 clear-sky radiation uses elevation; use z=0 m because field
+    # elevations are not in the integrated weather inputs.
+    clear_sky_radiation = 0.75 * extraterrestrial_radiation
+    ratio = (solar_radiation / clear_sky_radiation.replace(0, np.nan)).clip(0.3, 1.0)
+    tmax_kelvin = tmax + 273.16
+    tmin_kelvin = tmin + 273.16
+
+    def saturation_vapour_pressure(temp_c: pd.Series) -> pd.Series:
+        return 0.6108 * np.exp(17.27 * temp_c / (temp_c + 237.3))
+
+    saturation_pressure = (
+        saturation_vapour_pressure(tmax) + saturation_vapour_pressure(tmin)
+    ) / 2.0
+    # With mean RH only, FAO-56 permits actual vapour pressure from RHmean
+    # multiplied by saturation vapour pressure at Tmean.
+    actual_pressure = saturation_vapour_pressure(tmean) * rh_mean / 100.0
+    net_shortwave = (1.0 - 0.23) * solar_radiation
+    net_longwave = (
+        4.903e-9
+        * ((tmax_kelvin**4 + tmin_kelvin**4) / 2.0)
+        * (0.34 - 0.14 * np.sqrt(actual_pressure.clip(lower=0)))
+        * (1.35 * ratio - 0.35)
+    )
+    net_radiation = net_shortwave - net_longwave
+
+    # FAO-56 wind adjustment from measurement height z=10 m to 2 m.
+    wind_2m = wind_10m * (4.87 / np.log(67.8 * 10.0 - 5.42))
+    slope_vapour_pressure = (
+        4098.0 * saturation_vapour_pressure(tmean) / (tmean + 237.3) ** 2
+    )
+    psychrometric_constant = 0.0665  # kPa/°C; standard sea-level approximation
+    soil_heat_flux = 0.0  # daily timestep
+    numerator = (
+        0.408 * slope_vapour_pressure * (net_radiation - soil_heat_flux)
+        + psychrometric_constant * (900.0 / (tmean + 273.0))
+        * wind_2m * (saturation_pressure - actual_pressure)
+    )
+    denominator = slope_vapour_pressure + psychrometric_constant * (1.0 + 0.34 * wind_2m)
+    et0 = numerator / denominator
     valid = dates.notna() & tmean.between(-90, 65) & tmax.between(-90, 65)
     valid &= tmin.between(-90, 65) & latitude.between(-90, 90)
-    valid &= delta_temp.ge(0) & extraterrestrial_radiation.ge(0)
+    valid &= tmax.ge(tmin) & rh_mean.between(0, 100)
+    valid &= wind_10m.ge(0) & solar_radiation.ge(0)
+    valid &= clear_sky_radiation.gt(0) & denominator.gt(0)
     et0 = et0.where(valid).clip(lower=0)
     et0.name = "et0_mm"
     return et0
@@ -734,7 +783,7 @@ def simulate_field_water_balance(
     frame = frame.set_index("date").reindex(expected_dates).rename_axis("date").reset_index()
     frame["field_id"] = field_id
     frame["latitude"] = float(latitude)
-    frame["et0_mm"] = reference_et0_hargreaves(frame)
+    frame["et0_mm"] = reference_et0_fao56_penman_monteith(frame)
     frame["kc"] = [crop_coefficient_for_date(date, crop) for date in frame["date"]]
     frame["etc_mm"] = frame["et0_mm"] * pd.to_numeric(frame["kc"], errors="coerce")
     frame["precip_mm"] = pd.to_numeric(frame["PRECTOTCORR"], errors="coerce")
@@ -1670,7 +1719,7 @@ def main() -> None:
         st.markdown("### Screening water balance by field")
         st.caption(
             "Daily bucket simulation for April 1–October 31. It combines NASA POWER precipitation, "
-            "a Hargreaves-Samani reference ET estimate, generic corn/soybean crop-coefficient curves, "
+            "FAO-56 Penman–Monteith reference ET estimates, generic corn/soybean crop-coefficient curves, "
             "and SSURGO available water storage. This is not a calibrated irrigation recommendation."
         )
         with st.container(border=True):
@@ -1692,7 +1741,7 @@ def main() -> None:
                 "The fixed April 1–October 31 season uses generic, date-based corn/soybean Kc curves—not actual planting, "
                 "emergence, rooting, or maturity dates. SSURGO total AWS is treated as the whole root-zone capacity. "
                 "No irrigation, runoff, or snowmelt is modeled; precipitation above bucket capacity drains. "
-                "Weather gaps make storage unknown from that day onward. NASA POWER is gridded weather, and Hargreaves–Samani ET₀ "
+                "Weather gaps make storage unknown from that day onward. NASA POWER is gridded weather, and FAO-56 Penman–Monteith ET₀ "
                 "is an estimate rather than a locally calibrated reference-ET measurement. Use outputs for screening only, "
                 "not as measured soil moisture, crop diagnosis, or irrigation advice."
             )
@@ -1714,7 +1763,8 @@ def main() -> None:
         if modeled.empty:
             st.info(
                 "Water balance is unavailable for this selection. Each field needs a supported crop label, "
-                "positive SSURGO available-water storage, and daily precipitation and temperature coverage. "
+                "positive SSURGO available-water storage, and daily precipitation, temperature, humidity, "
+                "wind, and solar-radiation coverage. "
                 "Missing inputs are not treated as zero."
             )
         else:
@@ -1744,7 +1794,7 @@ def main() -> None:
                     st.info("No daily precipitation/ET comparison is available.")
                 else:
                     st.plotly_chart(water_inputs_figure(water_series), width="stretch", config={"displayModeBar": False})
-                    st.caption("ET₀ is the Hargreaves–Samani reference estimate; ETc = ET₀ × generic date-based crop coefficient. Lines and precipitation show the selected-field mean.")
+                    st.caption("ET₀ is FAO-56 Penman–Monteith (grass reference); ETc = ET₀ × generic date-based crop coefficient. Lines and precipitation show the selected-field mean.")
 
             st.plotly_chart(water_deficit_ranking_figure(modeled), width="stretch", config={"displayModeBar": False})
             summary_columns = [
@@ -1770,7 +1820,7 @@ def main() -> None:
             with st.expander("Model assumptions and interpretation"):
                 st.markdown(
                     "- **Season:** fixed April 1–October 31 because field-specific planting and harvest dates are unavailable.\n"
-                    "- **ET0:** Hargreaves-Samani estimate from NASA POWER daily mean, maximum, and minimum temperatures with extraterrestrial radiation derived from day of year and field latitude.\n"
+                    "- **ET0:** FAO-56 Penman–Monteith grass-reference estimate from NASA POWER temperature, mean relative humidity, 10 m wind adjusted to 2 m, and all-sky shortwave radiation. Clear-sky radiation uses a zero-elevation approximation and the psychrometric constant uses standard sea-level pressure because field elevation is unavailable. Missing required inputs make ET₀ unavailable; there is no temperature-only fallback.\n"
                     "- **Crop demand:** generic corn and soybean coefficients rise, peak, and decline through the fixed season. The curve is not tied to observed crop stage. Other crop labels are not simulated.\n"
                     "- **Soil bucket:** SSURGO `total_aws_inches` is treated as the total available root-zone water capacity; initial storage is 50% of capacity.\n"
                     f"- **Water inputs:** {WATER_BALANCE_EFFECTIVE_PRECIP_FRACTION:.0%} of precipitation is treated as effective; excess above capacity is shown as drainage. Unmet ET is counted as deficit, storage is limited to 0–100%, and storage below {WATER_BALANCE_LOW_STORAGE_THRESHOLD:.0%} is an illustrative low-storage flag—not a calibrated stress threshold.\n"

@@ -52,6 +52,24 @@ health, and the seasonal water-vs-heat balance (`seasonal_precip_mean_mm` vs
 `gdd_seasonal_mean`). Reference scales are documented in the metrics JSON and the
 GUIDE.
 
+## Soil health section
+
+Four panels explain and compare five composite metrics for the fields with
+SSURGO soil, using one shared `soil_metric_table()`:
+
+| Panel | Figure | What it shows |
+| --- | --- | --- |
+| Metric definitions | Table | How each metric is built, what it represents, its scale and direction, and its coverage. |
+| Five-metric scorecard | Heatmap (6 × 5) | Soil Health, Sustainability, Crop Stress, Conservation Priority, and Field Variability on one common sample; colour is a shared concern scale (0 = best), text is the score. |
+| Crop-stress breakdown | Stacked bars | Water, heat, erosion, and vegetation contributions to the Crop Stress Indicator. |
+| Conservation & variability | Two ranked bars | Conservation Priority (higher = more need) and Field Variability (higher = more heterogeneous). |
+
+The metrics are documented heuristics: Soil Health, Conservation Priority, and
+Field Variability cover the six fields with SSURGO soil, while Sustainability and
+Crop Stress cover all 30 fields from the components each one has. Field
+Variability is within-field soil heterogeneity from SSURGO map units, not NDVI or
+yield variability. Scales and per-field values are in `farm_kpi_metrics.json`.
+
 ## Exploratory panels
 
 Beyond the KPI cards, both surfaces add four exploratory panels:
@@ -129,8 +147,8 @@ ${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/farm-kpi-dashboard/output/<run-name
 
 | Artifact | Kind | Story |
 | --- | --- | --- |
-| `farm_kpi_dashboard.html` | page | Interactive KPI dashboard: headline KPIs, exploratory panels, a weather analysis section, and two geospatial maps. |
-| `farm_kpi_metrics.json` | table | Computed KPI values, per grower and overall, with the soil-score scales and weather-analysis context. |
+| `farm_kpi_dashboard.html` | page | Interactive KPI dashboard: headline KPIs, a soil health section, exploratory panels, a weather analysis section, and two geospatial maps. |
+| `farm_kpi_metrics.json` | table | Computed KPI values, per grower and overall, with the soil-score and soil-metric scales, coverage, and per-field values, and weather-analysis context. |
 | `manifest.json` | manifest | Parameters, inputs, artifacts, KPI headline, caveats. |
 
 All outputs are runtime artifacts and stay out of Git.
@@ -154,7 +172,7 @@ directory, and the headline KPI values.
 
 The same KPIs are also available as a live local Plotly Dash app — one server
 with a grower multi-select, a year selector, and a field-ranking metric dropdown
-that recompute the KPI cards and all twenty-one panels. It is additive and
+that recompute the KPI cards and all twenty-five panels. It is additive and
 **local/dev only**: it binds `127.0.0.1`, has no authentication, and the static
 self-contained page stays the canonical deliverable.
 
@@ -170,8 +188,9 @@ export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
   NDVI-variability markers and the vegetation component of the stress map, and
   the map's coverage legend) change with the year; field count, acreage, and
   rainfall are single-epoch and soil has no year, so the app labels that. The
-  monthly rainfall trend and the five weather-analysis panels are multi-year by
-  design and ignore the year selector.
+  monthly rainfall trend, the five weather-analysis panels, and the soil-health
+  section (pooled all-year NDVI) are multi-year by design and ignore the year
+  selector.
 - **Missing coverage**: `ne-grower` has no NDVI or soil, so those cards/panels
   render empty with an explicit "—".
 - **Shared logic**: both the static page and the app import

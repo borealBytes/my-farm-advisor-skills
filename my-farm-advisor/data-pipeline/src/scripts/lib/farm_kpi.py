@@ -70,6 +70,9 @@ CAVEATS = [
     "The geospatial maps are schematic (no basemap tiles): soil-health and texture fills cover the six fields with SSURGO soil, NDVI-variability markers the six fields with scenes, and the environmental-stress score is a documented heuristic over the available components, so it is relative and exploratory.",
     "The weather analysis is multi-year (2021–2025) and ignores the year selector; anomalies are relative to the five-year monthly record here, not a 30-year climate norm, so they flag deviations from this short baseline rather than long-run climate anomalies.",
     "Weather panels cover all 30 fields from NASA POWER daily means; fields sharing a weather cell are not independent samples. The weather→NDVI panel covers only the six fields with scenes (30 field-years) and is exploratory, not a yield model.",
+    "The five soil-health metrics are documented heuristics. Soil Health, Conservation Priority, and Field Variability cover only the six fields with SSURGO soil; Conservation Priority is a relative prioritisation, not a cost-benefit model.",
+    "The Crop Stress Indicator covers all fields from the components each one has but is not pest, disease, or nutrient stress. Its breakdown panel shows the six soil fields, where all four components exist.",
+    "Field Variability Rating measures within-field soil heterogeneity from SSURGO map units and topsoil properties; it is not temporal NDVI or yield variability.",
 ]
 
 # Exploratory-panel helpers (shared by the static page and the Dash app).
@@ -126,6 +129,84 @@ WEATHER_SEASON_MONTHS = (4, 9)
 ANOMALY_PRECIP_SCALE = "BrBG"    # brown = dry, green = wet
 ANOMALY_TEMP_SCALE = "RdBu_r"    # blue = cool, red = warm
 
+# Soil-health section: five composite metrics (documented heuristics) and the
+# within-field variability reference scales.
+SOIL_METRIC_KEYS = [
+    "soil_health", "sustainability", "crop_stress",
+    "conservation_priority", "field_variability",
+]
+CLAY_CV_REF = 0.50   # within-field clay CV at/above this = maximum variability
+AWC_CV_REF = 0.20    # within-field available-water CV at/above this
+PH_SD_REF = 0.70     # within-field pH standard deviation at/above this
+SOIL_CONCERN_SCALE = "YlOrRd"  # 0 = best/least concern, 100 = most concern
+
+# One row per metric: ``concern`` says how to orient the scorecard colour
+# (invert = higher is better, direct = higher already means more concern).
+SOIL_METRIC_DEFS = [
+    {
+        "key": "soil_health",
+        "label": "Soil Health Score",
+        "short": "Soil health",
+        "concern": "invert",
+        "build": "Mean of five sub-scores: organic matter / 5 %, pH inside 6.5-7.0 "
+                 "(100, minus 40 per unit outside), CEC / 30 meq, available water / "
+                 "6 in, and erosion risk (low 100 / moderate 60 / high 30).",
+        "represents": "Inherent fertility and physical quality of the topsoil: "
+                      "organic matter, pH, nutrient exchange, water storage, and "
+                      "erosion.",
+        "scale": "0-100 · higher is better",
+    },
+    {
+        "key": "sustainability",
+        "label": "Sustainability Index",
+        "short": "Sustainability",
+        "concern": "invert",
+        "build": "Mean of rotation diversity (Shannon / ln 5), corn-soy balance "
+                 "(1 - |corn share - 0.5| x 2), climate balance (100 - mean "
+                 "water/heat stress), and soil health where soil data exists.",
+        "represents": "Whether rotation, climate exposure, and soil condition "
+                      "together support long-term productivity; a management-context "
+                      "score.",
+        "scale": "0-100 · higher is better",
+    },
+    {
+        "key": "crop_stress",
+        "label": "Crop Stress Indicator",
+        "short": "Crop stress",
+        "concern": "direct",
+        "build": "Mean of water stress (seasonal rain vs 600/420 mm), heat stress "
+                 "(GDD vs 1600/2200), erosion stress, and vegetation stress (mean "
+                 "NDVI vs 0.5/0.2).",
+        "represents": "Combined environmental pressure on the crop. It is not pest, "
+                      "disease, or nutrient stress.",
+        "scale": "0-100 · higher is worse",
+    },
+    {
+        "key": "conservation_priority",
+        "label": "Conservation Priority Score",
+        "short": "Conservation",
+        "concern": "direct",
+        "build": "Mean of soil-health deficit (100 - soil health), erosion stress, "
+                 "water stress, and rotation-diversity deficit (100 - diversity).",
+        "represents": "Where conservation practices such as cover crops, buffers, "
+                      "and reduced tillage would help most; a relative "
+                      "prioritisation.",
+        "scale": "0-100 · higher = higher priority",
+    },
+    {
+        "key": "field_variability",
+        "label": "Field Variability Rating",
+        "short": "Variability",
+        "concern": "direct",
+        "build": "Mean of map-unit mix (1 - dominant SSURGO map-unit area share), "
+                 "clay CV / 0.50, available-water CV / 0.20, and pH SD / 0.70, "
+                 "area-weighted from the field's topsoil map units.",
+        "represents": "Within-field soil heterogeneity, i.e. how well one field "
+                      "average represents the field. Not NDVI or yield variability.",
+        "scale": "0-100 · higher = more variable",
+    },
+]
+
 
 # --------------------------------------------------------------------------- #
 # small helpers
@@ -165,6 +246,42 @@ def _fmt(value: float | None, digits: int = 0, dash: str = "—") -> str:
     if value is None:
         return dash
     return f"{value:,.{digits}f}"
+
+
+def _wrap(text: str, width: int = 48) -> str:
+    """Greedy word-wrap into Plotly-table ``<br>`` lines."""
+    words = str(text).split()
+    lines: list[str] = []
+    line = ""
+    for word in words:
+        if line and len(line) + 1 + len(word) > width:
+            lines.append(line)
+            line = word
+        else:
+            line = f"{line} {word}".strip()
+    if line:
+        lines.append(line)
+    return "<br>".join(lines)
+
+
+def _json_records(frame: pd.DataFrame) -> list[dict]:
+    """JSON-safe records (numpy scalars and NaN become Python/None)."""
+    if frame is None or frame.empty:
+        return []
+    out: list[dict] = []
+    for rec in frame.to_dict(orient="records"):
+        clean: dict = {}
+        for key, value in rec.items():
+            if value is None:
+                clean[key] = None
+            elif isinstance(value, np.integer):
+                clean[key] = int(value)
+            elif isinstance(value, (np.floating, float)):
+                clean[key] = None if np.isnan(value) else float(value)
+            else:
+                clean[key] = value
+        out.append(clean)
+    return out
 
 
 def _plotly_bundle() -> str:
@@ -429,6 +546,225 @@ def _soil_row(row: pd.Series) -> dict:
     scored["grower_slug"] = row.get("grower_slug")
     scored["field_id"] = str(row.get("field_id"))
     return scored
+
+
+# --------------------------------------------------------------------------- #
+# soil-health metrics (five composites)
+# --------------------------------------------------------------------------- #
+
+
+def _ring_area(ring) -> float:
+    """Planar area of a GeoJSON ring (shoelace; schematic, not projected)."""
+    if not ring or len(ring) < 3:
+        return 0.0
+    total = 0.0
+    for i in range(len(ring) - 1):
+        x1, y1 = float(ring[i][0]), float(ring[i][1])
+        x2, y2 = float(ring[i + 1][0]), float(ring[i + 1][1])
+        total += x1 * y2 - x2 * y1
+    return abs(total) / 2.0
+
+
+def _geometry_area(geometry) -> float:
+    """Planar area of a GeoJSON Polygon/MultiPolygon (holes subtracted)."""
+    if not geometry:
+        return 0.0
+    gtype = geometry.get("type")
+    coords = geometry.get("coordinates") or []
+    if gtype == "Polygon":
+        return _ring_area(coords[0]) - sum(_ring_area(h) for h in coords[1:])
+    if gtype == "MultiPolygon":
+        return sum(_ring_area(poly[0]) - sum(_ring_area(h) for h in poly[1:])
+                   for poly in coords)
+    return 0.0
+
+
+def _weighted_stats(pairs) -> tuple[float | None, float | None, float | None]:
+    """Area-weighted mean, standard deviation, and coefficient of variation."""
+    values = [(float(w), float(v)) for w, v in pairs
+              if w is not None and v is not None
+              and np.isfinite(w) and np.isfinite(v) and w > 0]
+    if not values:
+        return None, None, None
+    total = sum(w for w, _ in values)
+    if total <= 0:
+        return None, None, None
+    mean = sum(w * v for w, v in values) / total
+    var = sum(w * (v - mean) ** 2 for w, v in values) / total
+    sd = float(np.sqrt(var))
+    return mean, sd, (sd / mean if mean else None)
+
+
+def _soil_variability(soil: pd.DataFrame) -> pd.DataFrame:
+    """Within-field soil heterogeneity from SSURGO map units (not NDVI/yield)."""
+    if soil is None or soil.empty or "_path" not in soil.columns:
+        return pd.DataFrame()
+    rows: list[dict] = []
+    for _, row in soil.iterrows():
+        field_dir = Path(str(row.get("_path"))).parent
+        full_path = field_dir / "ssurgo_full.csv"
+        geo_path = field_dir / "ssurgo_soil_types.geojson"
+        if not full_path.exists() or not geo_path.exists():
+            continue
+        try:
+            full = pd.read_csv(full_path)
+            geo = json.loads(geo_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        areas: dict[str, float] = {}
+        for feat in geo.get("features", []) or []:
+            props = feat.get("properties") or {}
+            mukey = str(props.get("mukey") or "").strip()
+            if not mukey:
+                continue
+            areas[mukey] = areas.get(mukey, 0.0) + _geometry_area(feat.get("geometry"))
+        total = sum(areas.values())
+        if total <= 0 or not areas:
+            continue
+        shares = {key: value / total for key, value in areas.items()}
+        top = full[full["hzdept_r"] == 0].drop_duplicates("mukey").set_index("mukey")
+        props = {}
+        for mukey, share in shares.items():
+            try:
+                index = int(float(mukey))
+            except (TypeError, ValueError):
+                continue
+            if index in top.index:
+                props[mukey] = (share, top.loc[index])
+        clay = _weighted_stats([(s, _num(r.get("claytotal_r")))
+                                for s, r in props.values()])
+        awc = _weighted_stats([(s, _num(r.get("awc_r")))
+                               for s, r in props.values()])
+        ph = _weighted_stats([(s, _num(r.get("ph1to1h2o_r")))
+                              for s, r in props.values()])
+        unit_mix = 1.0 - max(shares.values())
+        clay_score = min(max((clay[2] or 0.0) / CLAY_CV_REF, 0.0), 1.0)
+        awc_score = min(max((awc[2] or 0.0) / AWC_CV_REF, 0.0), 1.0)
+        ph_score = min(max((ph[1] or 0.0) / PH_SD_REF, 0.0), 1.0)
+        rows.append({
+            "field_id": str(row.get("field_id")),
+            "grower_slug": row.get("grower_slug"),
+            "n_map_units": int(len(shares)),
+            "dominant_share": round(max(shares.values()), 3),
+            "unit_mix": round(unit_mix, 3),
+            "clay_cv": None if clay[2] is None else round(clay[2], 3),
+            "awc_cv": None if awc[2] is None else round(awc[2], 3),
+            "ph_sd": None if ph[1] is None else round(ph[1], 3),
+            "field_variability": round(
+                (unit_mix + clay_score + awc_score + ph_score) / 4.0 * 100.0, 1),
+        })
+    return pd.DataFrame(rows)
+
+
+def soil_metric_table(fields: pd.DataFrame, soil: pd.DataFrame,
+                      series: pd.DataFrame,
+                      variability: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Per-field table of the five soil-health metrics (NaN where not computable).
+
+    Soil Health, Conservation Priority, and Field Variability need SSURGO soil;
+    Sustainability and Crop Stress are filled for every field from the components
+    each one has. The table is the single source for the scorecard, the stress
+    breakdown, the conservation/variability panel, and the metrics JSON.
+    """
+    if fields is None or fields.empty:
+        return pd.DataFrame()
+    t = fields[["field_id", "grower_slug", "cdl_rotation_shannon",
+                "corn_years", "soy_years"]].copy()
+    t["field_id"] = t["field_id"].astype(str)
+    for col in ("cdl_rotation_shannon", "corn_years", "soy_years"):
+        t[col] = pd.to_numeric(t[col], errors="coerce")
+
+    corn = t["corn_years"].fillna(0.0)
+    soy = t["soy_years"].fillna(0.0)
+    total = corn + soy
+    corn_share = (corn / total).where(total > 0)
+    diversity = (t["cdl_rotation_shannon"] / SHANNON_MAX).clip(0.0, 1.0)
+    balance = (1.0 - (corn_share - 0.5).abs() * 2.0).clip(0.0, 1.0)
+    t["rotation_diversity"] = (diversity * 100.0).round(1)
+    t["rotation_balance"] = (balance * 100.0).round(1)
+
+    if soil is not None and not soil.empty:
+        scored = pd.DataFrame([_soil_row(row) for _, row in soil.iterrows()])
+        scored = scored[["field_id", "score", "om_score", "ph_score", "cec_score",
+                         "awc_score", "erosion_score", "avg_om_pct", "avg_ph"]]
+        scored = scored.rename(columns={"score": "soil_health"})
+        scored["field_id"] = scored["field_id"].astype(str)
+        t = t.merge(scored, on="field_id", how="left")
+    else:
+        t["soil_health"] = np.nan
+
+    stress = environmental_stress_table(fields, soil, series)
+    stress_cols = ["water_stress", "heat_stress", "erosion_stress",
+                   "veg_stress", "stress"]
+    if stress is not None and not stress.empty:
+        available = [c for c in stress_cols if c in stress.columns]
+        st = stress[["field_id", *available]].copy()
+        st["field_id"] = st["field_id"].astype(str)
+        t = t.merge(st, on="field_id", how="left")
+    for col in stress_cols:
+        if col not in t.columns:
+            t[col] = np.nan
+
+    t["crop_stress"] = t["stress"]
+    t["climate_balance"] = (100.0 - t[["water_stress", "heat_stress"]]
+                            .mean(axis=1, skipna=True)).round(1)
+    t["soil_health_deficit"] = (100.0 - t["soil_health"]).round(1)
+    t["diversity_deficit"] = (100.0 - t["rotation_diversity"]).round(1)
+
+    t["sustainability"] = t[["rotation_diversity", "rotation_balance",
+                             "climate_balance", "soil_health"]].mean(
+        axis=1, skipna=True).round(1)
+    t["conservation_priority"] = t[["soil_health_deficit", "erosion_stress",
+                                    "water_stress", "diversity_deficit"]].mean(
+        axis=1, skipna=True).round(1)
+    t.loc[t["soil_health"].isna(), "conservation_priority"] = np.nan
+
+    if variability is None:
+        variability = _soil_variability(soil)
+    var_cols = ["n_map_units", "dominant_share", "unit_mix", "clay_cv",
+                "awc_cv", "ph_sd", "field_variability"]
+    if variability is not None and not variability.empty:
+        available = [c for c in var_cols if c in variability.columns]
+        v = variability[["field_id", *available]].copy()
+        v["field_id"] = v["field_id"].astype(str)
+        t = t.merge(v, on="field_id", how="left")
+    for col in var_cols:
+        if col not in t.columns:
+            t[col] = np.nan
+
+    t = t.sort_values(["grower_slug", "field_id"]).reset_index(drop=True)
+    keep = ["field_id", "grower_slug",
+            "soil_health", "sustainability", "crop_stress",
+            "conservation_priority", "field_variability",
+            "rotation_diversity", "rotation_balance", "climate_balance",
+            "water_stress", "heat_stress", "erosion_stress", "veg_stress",
+            "soil_health_deficit", "diversity_deficit",
+            "om_score", "ph_score", "cec_score", "awc_score", "erosion_score",
+            "avg_om_pct", "avg_ph",
+            "n_map_units", "dominant_share", "unit_mix",
+            "clay_cv", "awc_cv", "ph_sd"]
+    return t[[c for c in keep if c in t.columns]]
+
+
+def soil_metric_coverage(table: pd.DataFrame) -> dict[str, int]:
+    """Non-null field count for each of the five soil-health metrics."""
+    if table is None or table.empty:
+        return {key: 0 for key in SOIL_METRIC_KEYS}
+    return {key: int(table[key].notna().sum()) if key in table.columns else 0
+            for key in SOIL_METRIC_KEYS}
+
+
+def soil_metric_means(table: pd.DataFrame) -> dict[str, float | None]:
+    """Mean of each soil-health metric across the fields where it is available."""
+    if table is None or table.empty:
+        return {key: None for key in SOIL_METRIC_KEYS}
+    out: dict[str, float | None] = {}
+    for key in SOIL_METRIC_KEYS:
+        if key in table.columns and table[key].notna().any():
+            out[key] = round(float(table[key].mean()), 1)
+        else:
+            out[key] = None
+    return out
 
 
 # --------------------------------------------------------------------------- #
@@ -1174,6 +1510,221 @@ def _fig_field_ranking(fields: pd.DataFrame, soil_scored: pd.DataFrame,
     fig.update_layout(height=height, template="plotly_white", showlegend=False,
                       xaxis_title=title, yaxis_title="Field",
                       margin=dict(l=70, r=30, t=30, b=50))
+    return fig
+
+
+# --------------------------------------------------------------------------- #
+# soil-health section (shared by the static page and the Dash app)
+# --------------------------------------------------------------------------- #
+
+
+def _scorecard_hover(row: pd.Series, key: str) -> str:
+    """Component breakdown shown when hovering a scorecard cell."""
+    def f(value, digits: int = 0) -> str:
+        if value is None or pd.isna(value):
+            return "—"
+        return f"{float(value):.{digits}f}"
+
+    if key == "soil_health":
+        return (f"score {f(row.get('soil_health'))}<br>"
+                f"OM {f(row.get('avg_om_pct'), 1)}% ({f(row.get('om_score'))}) · "
+                f"pH {f(row.get('avg_ph'), 2)} ({f(row.get('ph_score'))})<br>"
+                f"CEC ({f(row.get('cec_score'))}) · AWC ({f(row.get('awc_score'))}) · "
+                f"erosion ({f(row.get('erosion_score'))})")
+    if key == "sustainability":
+        return (f"index {f(row.get('sustainability'), 1)}<br>"
+                f"diversity {f(row.get('rotation_diversity'))} · "
+                f"balance {f(row.get('rotation_balance'))} · "
+                f"climate {f(row.get('climate_balance'))} · "
+                f"soil {f(row.get('soil_health'))}")
+    if key == "crop_stress":
+        return (f"indicator {f(row.get('crop_stress'), 1)}<br>"
+                f"water {f(row.get('water_stress'))} · heat {f(row.get('heat_stress'))} · "
+                f"erosion {f(row.get('erosion_stress'))} · veg {f(row.get('veg_stress'))}")
+    if key == "conservation_priority":
+        return (f"priority {f(row.get('conservation_priority'), 1)}<br>"
+                f"soil deficit {f(row.get('soil_health_deficit'))} · "
+                f"erosion {f(row.get('erosion_stress'))} · "
+                f"water {f(row.get('water_stress'))} · "
+                f"diversity deficit {f(row.get('diversity_deficit'))}")
+    if key == "field_variability":
+        share = row.get("dominant_share")
+        share_pct = ("—" if share is None or pd.isna(share)
+                     else f"{float(share) * 100:.0f}")
+        return (f"rating {f(row.get('field_variability'), 1)}<br>"
+                f"{f(row.get('n_map_units'))} map units · dominant {share_pct}%<br>"
+                f"clay CV {f(row.get('clay_cv'), 2)} · "
+                f"AWC CV {f(row.get('awc_cv'), 2)} · pH SD {f(row.get('ph_sd'), 2)}")
+    return ""
+
+
+def _fig_soil_metric_definitions(table: pd.DataFrame) -> go.Figure:
+    """Table: how each soil-health metric is built and what it represents."""
+    coverage = soil_metric_coverage(table)
+    rows = []
+    for spec in SOIL_METRIC_DEFS:
+        rows.append([
+            f"<b>{spec['label']}</b>",
+            _wrap(spec["build"], 54),
+            _wrap(spec["represents"], 48),
+            spec["scale"],
+            f"{coverage.get(spec['key'], 0)} fields",
+        ])
+    fig = go.Figure(go.Table(
+        header=dict(
+            values=["<b>Metric</b>", "<b>How it is built</b>",
+                    "<b>What it represents</b>", "<b>Scale &amp; direction</b>",
+                    "<b>Coverage</b>"],
+            fill_color="#eef2ee", align="left",
+            font=dict(size=12, color="#243026")),
+        cells=dict(
+            values=[list(col) for col in zip(*rows)],
+            fill_color="white", align="left",
+            font=dict(size=11, color="#243026"), height=74),
+        columnwidth=[105, 320, 300, 100, 75],
+    ))
+    fig.update_layout(height=440, template="plotly_white",
+                      margin=dict(l=10, r=10, t=10, b=10))
+    return fig
+
+
+def _fig_soil_scorecard(table: pd.DataFrame) -> go.Figure:
+    """Direction-aware five-metric heatmap for the fields with soil data."""
+    fig = go.Figure()
+    if table is not None and not table.empty and "soil_health" in table.columns:
+        sub = table[table["soil_health"].notna()].copy()
+        if not sub.empty:
+            labels = [f"{r['grower_slug']} · {r['field_id']}"
+                      for _, r in sub.iterrows()]
+            z, text, custom = [], [], []
+            for _, r in sub.iterrows():
+                zrow, trow, crow = [], [], []
+                for spec in SOIL_METRIC_DEFS:
+                    value = r.get(spec["key"])
+                    if value is None or pd.isna(value):
+                        zrow.append(None)
+                        trow.append("—")
+                        crow.append("no data")
+                        continue
+                    value = float(value)
+                    concern = 100.0 - value if spec["concern"] == "invert" else value
+                    zrow.append(round(concern, 1))
+                    trow.append(f"{value:.0f}")
+                    crow.append(_scorecard_hover(r, spec["key"]))
+                z.append(zrow)
+                text.append(trow)
+                custom.append(crow)
+            fig.add_trace(go.Heatmap(
+                z=z,
+                x=[spec["short"] for spec in SOIL_METRIC_DEFS],
+                y=labels,
+                colorscale=SOIL_CONCERN_SCALE, zmin=0, zmax=100,
+                text=text, texttemplate="%{text}",
+                customdata=custom, xgap=2, ygap=2,
+                colorbar=dict(title="Concern<br>(0 best)", len=0.85),
+                hovertemplate="<b>%{y}</b> · %{x}<br>%{customdata}<extra></extra>",
+            ))
+    fig.update_layout(height=420, template="plotly_white",
+                      xaxis=dict(side="top"),
+                      margin=dict(l=150, r=30, t=60, b=30))
+    return fig
+
+
+def _fig_soil_stress_breakdown(table: pd.DataFrame) -> go.Figure:
+    """Stacked contributions (each a quarter of the mean) to Crop Stress."""
+    fig = go.Figure()
+    if table is not None and not table.empty and "crop_stress" in table.columns:
+        sub = table[table["soil_health"].notna()].copy()
+        sub = sub.sort_values("crop_stress", ascending=True)
+        if not sub.empty:
+            labels = [str(r["field_id"]) for _, r in sub.iterrows()]
+            series = [
+                ("Water", "water_stress", "#4E79A7"),
+                ("Heat", "heat_stress", "#E15759"),
+                ("Erosion", "erosion_stress", "#B07A1E"),
+                ("Vegetation", "veg_stress", "#59A14F"),
+            ]
+            for label, col, color in series:
+                fig.add_trace(go.Bar(
+                    x=labels, y=(sub[col] / 4.0).fillna(0.0), name=label,
+                    marker_color=color,
+                    customdata=[[str(g),
+                                 None if pd.isna(v) else float(v)]
+                                for g, v in zip(sub["grower_slug"], sub[col])],
+                    hovertemplate=("<b>%{x}</b> · %{customdata[0]}<br>"
+                                   + label + " %{customdata[1]:.0f}/100<br>"
+                                   "adds %{y:.1f} to the mean<extra></extra>"),
+                ))
+            fig.add_trace(go.Scatter(
+                x=labels, y=sub["crop_stress"], mode="markers",
+                name="Indicator (mean)",
+                customdata=[[str(g)] for g in sub["grower_slug"]],
+                marker=dict(symbol="diamond", size=12, color="#111111",
+                            line=dict(width=1, color="white")),
+                hovertemplate=("<b>%{x}</b> · %{customdata[0]}<br>"
+                               "Crop Stress Indicator %{y:.1f}<extra></extra>"),
+            ))
+    fig.update_layout(height=420, template="plotly_white", barmode="stack",
+                      yaxis=dict(title="Contribution to Crop Stress (/100)",
+                                 range=[0, 100]),
+                      legend=dict(orientation="h", y=1.02, x=0),
+                      margin=dict(l=60, r=20, t=40, b=70))
+    return fig
+
+
+def _fig_soil_conservation_variability(table: pd.DataFrame) -> go.Figure:
+    """Ranked Conservation Priority and Field Variability for the soil fields."""
+    fig = make_subplots(
+        rows=1, cols=2,
+        subplot_titles=("Conservation Priority Score", "Field Variability Rating"),
+        horizontal_spacing=0.16,
+    )
+    if table is not None and not table.empty and "soil_health" in table.columns:
+        sub = table[table["soil_health"].notna()].copy()
+        if not sub.empty:
+            growers = sorted(str(g) for g in sub["grower_slug"].dropna().unique())
+            cons = sub.sort_values("conservation_priority", ascending=True)
+            fig.add_trace(go.Bar(
+                x=cons["conservation_priority"], y=cons["field_id"], orientation="h",
+                marker_color=[_grower_color(growers, str(g))
+                              for g in cons["grower_slug"]],
+                text=[_fmt(v, 0) for v in cons["conservation_priority"]],
+                textposition="outside",
+                customdata=[[str(g)] for g in cons["grower_slug"]],
+                hovertemplate=("<b>%{y}</b> · %{customdata[0]}<br>"
+                               "priority %{x:.0f}/100<extra></extra>"),
+            ), row=1, col=1)
+
+            var = sub.sort_values("field_variability", ascending=True)
+            var_custom = []
+            for _, r in var.iterrows():
+                share = r.get("dominant_share")
+                var_custom.append([
+                    str(r.get("grower_slug")),
+                    _fmt(r.get("n_map_units"), 0),
+                    "—" if share is None or pd.isna(share)
+                    else f"{float(share) * 100:.0f}",
+                    _fmt(r.get("clay_cv"), 2),
+                    _fmt(r.get("awc_cv"), 2),
+                    _fmt(r.get("ph_sd"), 2),
+                ])
+            fig.add_trace(go.Bar(
+                x=var["field_variability"], y=var["field_id"], orientation="h",
+                marker_color="#7A4E9E",
+                text=[_fmt(v, 0) for v in var["field_variability"]],
+                textposition="outside",
+                customdata=var_custom,
+                hovertemplate=("<b>%{y}</b> · %{customdata[0]}<br>"
+                               "rating %{x:.0f}/100<br>"
+                               "%{customdata[1]} map units · dominant %{customdata[2]}%<br>"
+                               "clay CV %{customdata[3]} · AWC CV %{customdata[4]} · "
+                               "pH SD %{customdata[5]}<extra></extra>"),
+            ), row=1, col=2)
+
+            fig.update_xaxes(range=[0, 100], title_text="Score (/100)", row=1, col=1)
+            fig.update_xaxes(range=[0, 100], title_text="Score (/100)", row=1, col=2)
+    fig.update_layout(height=430, template="plotly_white", showlegend=False,
+                      margin=dict(l=70, r=40, t=60, b=50))
     return fig
 
 

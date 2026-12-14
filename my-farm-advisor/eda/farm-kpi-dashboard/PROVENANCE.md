@@ -37,7 +37,9 @@ use; no new downloads happen here:
   and `field_phenology_metrics.csv` (Sentinel-2 Copernicus data, Landsat USGS
   public domain).
 - **Soil** — `growers/<grower>/farms/<farm>/fields/<field>/soil/ssurgo_summary.csv`
-  (USDA NRCS SSURGO, public domain).
+  (USDA NRCS SSURGO, public domain). The Field Variability Rating also reads the
+  sibling `ssurgo_full.csv` (per-mukey horizon properties) and
+  `ssurgo_soil_types.geojson` (map-unit polygons) for the same field.
 - **Weather** — `growers/<grower>/farms/<farm>/fields/<field>/weather/daily_weather.csv`
   (NASA POWER daily means, open, attribution required).
 - **Boundaries** — `growers/<grower>/farms/<farm>/fields/<field>/boundary/field_boundary.geojson`
@@ -72,6 +74,19 @@ for the full upstream records.
   and is an exploratory association, not a yield model. The season window, GDD
   base, baseline years, and outcome sample size are echoed into
   `farm_kpi_metrics.json` under `weather_context`.
+- **Soil-health metrics** are five documented heuristics built from the same
+  SSURGO and field outputs: Soil Health (the composite above), Sustainability
+  (rotation diversity/balance, climate balance, soil health), Crop Stress (water,
+  heat, erosion, vegetation), Conservation Priority (soil-health, erosion, water,
+  and diversity deficits), and Field Variability (map-unit mix plus area-weighted
+  clay/AWC/pH spread from `ssurgo_soil_types.geojson` and `ssurgo_full.csv`). Soil
+  Health, Conservation Priority, and Field Variability cover only the six fields
+  with SSURGO soil; Sustainability and Crop Stress cover all 30 fields from the
+  components each one has. Conservation Priority is a relative prioritisation, and
+  Field Variability is spatial soil heterogeneity, not NDVI or yield variability.
+  Scales, coverage, means, and per-field values are echoed into
+  `farm_kpi_metrics.json` under `soil_metric_scales`, `soil_metric_coverage`,
+  `soil_metric_means`, and `soil_metrics`.
 - **Environmental stress** is a documented heuristic composite over the
   components available for each field: water (seasonal rain vs 600/420 mm), heat
   (GDD vs 1600/2200), erosion (`erosion_risk`), and vegetation (mean NDVI vs
@@ -109,6 +124,9 @@ for the full upstream records.
 - `kpis` — the headline overall KPI values.
 - `weather_context` (in `farm_kpi_metrics.json`) — GDD base, season months,
   anomaly baseline years, and the weather-to-NDVI sample size.
+- `soil_metric_scales`, `soil_metric_coverage`, `soil_metric_means`, and
+  `soil_metrics` (in `farm_kpi_metrics.json`) — the five soil-health metric
+  scales, field coverage, means, and per-field values.
 - `caveats` — the shared story caveats.
 
 ## Policy decisions

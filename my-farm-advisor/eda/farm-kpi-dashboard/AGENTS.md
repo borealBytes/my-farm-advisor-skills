@@ -49,6 +49,19 @@ shared caveats with the page.
 - Report missing coverage (for example `ne-grower` NDVI and soil) rather than
   silently dropping a grower.
 
+## Soil-health section rule
+
+- Keep the five metrics in one shared `soil_metric_table()` so the static page and
+  the app show identical values; echo the scales, coverage, means, and per-field
+  values into `farm_kpi_metrics.json`.
+- The scorecard, crop-stress breakdown, and conservation/variability panels cover
+  only the six fields with SSURGO soil; label that coverage and keep
+  Sustainability/Crop Stress available for all fields.
+- Label the metrics as documented heuristics: Conservation Priority is a relative
+  prioritisation and Field Variability is within-field soil heterogeneity from
+  SSURGO map units, not NDVI or yield variability. The metrics use pooled all-year
+  NDVI, so they must not change with the year selector.
+
 ## Exploratory-panel rule
 
 - The pH-distribution and environmental-correlation panels run on the fields with

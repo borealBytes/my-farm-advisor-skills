@@ -54,7 +54,9 @@ subskill.
 
 The farm KPI dashboard — one interactive Plotly roll-up of total field count,
 total acreage, average NDVI, average rainfall, a soil health score,
-sustainability indicators, exploratory panels (pH distribution, NDVI by
+sustainability indicators, a soil health section (metric definitions and a
+five-metric scorecard for Soil Health, Sustainability, Crop Stress, Conservation
+Priority, and Field Variability), exploratory panels (pH distribution, NDVI by
 field, correlations, and a field ranking), a weather analysis section (rainfall
 trends, climate anomalies, temperature/GDD, seasonal variability, and a
 weather-to-NDVI outcome panel), and two geospatial maps

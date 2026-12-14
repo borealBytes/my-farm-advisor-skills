@@ -60,6 +60,37 @@ These display scores are context, not targets.
 | Sustainability — water vs heat | Scatter | `field_metrics.csv` | Seasonal rainfall against GDD for every field. |
 | Field map — data coverage | `Scattergeo`, no basemap tiles | `field_metrics.csv` centroids | Fields colored by grower; hover shows which of soil/NDVI are available. |
 
+### Soil health panels
+
+Four panels form the soil health section, inserted after the sustainability
+panels. They share one `soil_metric_table()` from the shared lib, so the static
+page and the app show identical values. The five metrics are documented
+heuristics, not validated agronomic indices.
+
+| Panel | Figure type | Reads | What it shows |
+| --- | --- | --- | --- |
+| Soil health — metric definitions | Table | `ssurgo_summary.csv` + field EDA + phenology | How each of the five metrics is built, what it represents, its scale and direction, and its field coverage. |
+| Soil health — five-metric scorecard | Heatmap, 6 fields × 5 metrics | the metric table | One common sample (the six fields with soil). Colour is a common concern scale (0 = best, 100 = most concern) so higher-is-better and higher-is-worse metrics share one ramp; cell text is the metric's own score and hover shows its components. |
+| Soil health — crop stress breakdown | Stacked bars + indicator marker | the metric table | The four components of the Crop Stress Indicator for the six soil fields; each contributes a quarter of the mean, so the stack top is the indicator. |
+| Soil health — conservation & variability | Two ranked bar panels | the metric table + SSURGO map units | Conservation Priority (higher = more need) and Field Variability (higher = more heterogeneous), with component and map-unit detail in hover. |
+
+The five metrics and their scales:
+
+| Metric | How it is built | Represents | Coverage |
+| --- | --- | --- | --- |
+| **Soil Health Score** | Mean of OM/5 %, pH inside 6.5–7.0 (100, −40 per unit outside), CEC/30, AWC/6 in, erosion (low 100 / moderate 60 / high 30). | Inherent fertility and physical quality; higher is better. | 6 soil fields |
+| **Sustainability Index** | Mean of rotation diversity (Shannon/ln 5), corn–soy balance (`1 − 2 × abs(corn share − 0.5)`), climate balance (`100 − mean water/heat stress`), and soil health where available. | Whether rotation, climate, and soil together support long-term productivity; higher is better. | 30 fields (soil part 6) |
+| **Crop Stress Indicator** | Mean of water stress (rain vs 600/420 mm), heat stress (GDD vs 1600/2200), erosion stress, and vegetation stress (mean NDVI vs 0.5/0.2). | Combined environmental pressure; higher is worse. Not pest, disease, or nutrient stress. | 30 fields (erosion/veg 6) |
+| **Conservation Priority Score** | Mean of soil-health deficit, erosion stress, water stress, and rotation-diversity deficit. | Where conservation practices would help most; higher = higher priority. A relative prioritisation, not a cost-benefit model. | 6 soil fields |
+| **Field Variability Rating** | Mean of map-unit mix (1 − dominant map-unit share), clay CV/0.50, AWC CV/0.20, and pH SD/0.70, area-weighted from the field's SSURGO topsoil map units. | Within-field soil heterogeneity; higher = more heterogeneous. Not NDVI or yield variability. | 6 soil fields |
+
+The scorecard, crop-stress breakdown, and conservation/variability panels cover
+the six fields with SSURGO soil, so they are exploratory and labelled with that
+coverage. The metrics use the pooled all-year NDVI for the vegetation component,
+so they do not change with the year selector. Scales and per-field values are
+echoed into `farm_kpi_metrics.json` under `soil_metric_scales`,
+`soil_metric_coverage`, `soil_metric_means`, and `soil_metrics`.
+
 ### Exploratory panels
 
 Four panels are added on top of the catalogue above:

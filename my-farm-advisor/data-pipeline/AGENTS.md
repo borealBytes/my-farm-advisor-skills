@@ -217,15 +217,19 @@ export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
 
 Generate the farm KPI dashboard — one interactive Plotly roll-up of total field
 count, total acreage, average NDVI, average rainfall, a soil health score,
-sustainability indicators, exploratory panels (soil pH distribution, NDVI by
+sustainability indicators, a soil health section (metric definitions and a
+five-metric scorecard for Soil Health, Sustainability, Crop Stress, Conservation
+Priority, and Field Variability), exploratory panels (soil pH distribution, NDVI by
 field, environmental correlations, and a field ranking), a weather analysis section
 (rainfall trends, climate anomalies, temperature/GDD, seasonal variability, and a
 weather-to-NDVI outcome panel), and two geospatial maps (soil health/texture; NDVI
 variability/environmental stress) (see the
 [farm-kpi-dashboard](../eda/farm-kpi-dashboard/SKILL.md) subskill).
 It reads the same field-EDA and phenology CSVs as the interactive dashboards plus
-the per-field SSURGO summaries, daily weather, and field boundaries, so run those
-generators first; `--share-dir` also copies the page into the dashboard hub:
+the per-field SSURGO summaries (and their `ssurgo_full.csv` /
+`ssurgo_soil_types.geojson` siblings for Field Variability), daily weather, and
+field boundaries, so run those generators first; `--share-dir` also copies the page
+into the dashboard hub:
 
 ```bash
 export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime

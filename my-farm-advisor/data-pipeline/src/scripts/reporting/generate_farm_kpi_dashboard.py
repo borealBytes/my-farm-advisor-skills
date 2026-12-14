@@ -14,6 +14,9 @@ KPIs:
   * Average rainfall - the seasonal (Apr-Sep) and annual precipitation means.
   * Soil health score - a documented heuristic composite of the SSURGO summary
     components (organic matter, pH, CEC, available water, erosion risk).
+  * Soil health section - definitions, a five-metric scorecard (soil health,
+    sustainability, crop stress, conservation priority, field variability), a
+    crop-stress breakdown, and conservation/variability for the six soil fields.
   * Sustainability indicators - rotation diversity and balance, organic matter,
     erosion and pH health, and the seasonal water-vs-heat balance.
   * Exploratory panels - soil pH distribution, NDVI by field, environmental
@@ -81,15 +84,18 @@ sys.path.insert(0, str(_SCRIPTS))
 sys.path.insert(0, str(_SCRIPTS / "lib"))
 
 from farm_kpi import (  # noqa: E402
+    AWC_CV_REF,
     AWC_REF_IN,
     CAVEATS,
     CEC_REF,
+    CLAY_CV_REF,
     DATA_ROOT,
     EROSION_SCORE,
     GDD_BASE_C,
     OM_REF_PCT,
     PH_IDEAL,
     PH_PENALTY_PER_UNIT,
+    PH_SD_REF,
     SHANNON_MAX,
     STRESS_SCALES,
     WEATHER_SEASON_MONTHS,
@@ -102,10 +108,14 @@ from farm_kpi import (  # noqa: E402
     _fig_ndvi,
     _fig_ndvi_by_field,
     _fig_rainfall,
+    _fig_soil_conservation_variability,
     _fig_soil_health_by_field,
     _fig_soil_map,
+    _fig_soil_metric_definitions,
     _fig_soil_ph_distribution,
     _fig_soil_radar,
+    _fig_soil_scorecard,
+    _fig_soil_stress_breakdown,
     _fig_stress_map,
     _fig_sustainability_rotation,
     _fig_sustainability_soil,
@@ -116,18 +126,22 @@ from farm_kpi import (  # noqa: E402
     _fig_weather_temp_gdd,
     _fig_weather_variability,
     _fmt,
+    _json_records,
     _load_boundaries,
     _load_fields,
     _load_phenology,
     _load_soil,
     _load_weather,
-    weather_monthly_climatology,
-    weather_outcome_table,
-    weather_seasonal_table,
     _plotly_bundle,
     _rel,
     _sha256,
     compute_kpis,
+    soil_metric_coverage,
+    soil_metric_means,
+    soil_metric_table,
+    weather_monthly_climatology,
+    weather_outcome_table,
+    weather_seasonal_table,
 )
 
 
@@ -159,9 +173,11 @@ def _kpi_cards(kpis: dict) -> str:
     return f'<section class="kpis">{items}</section>'
 
 
-def _panel(title: str, note: str, fig: go.Figure, div_id: str) -> str:
+def _panel(title: str, note: str, fig: go.Figure, div_id: str,
+           wide: bool = False) -> str:
+    css = "panel wide" if wide else "panel"
     return (
-        f'<section class="panel"><h2>{title}</h2>'
+        f'<section class="{css}"><h2>{title}</h2>'
         f'<p class="note">{note}</p>{_fig_div(fig, div_id)}</section>'
     )
 
@@ -220,10 +236,13 @@ def _page(kpis: dict, blocks: list[str], footer: str) -> str:
 """
 
 
-def build_dashboard(kpis: dict, fields, soil, pheno, series, weather, boundaries) -> str:
+def build_dashboard(kpis: dict, fields, soil, pheno, series, weather, boundaries,
+                    soil_metrics=None) -> str:
     growers = kpis["growers"]
     soil_fields = kpis["soil_fields"]
     ndvi_fields = kpis["ndvi_fields"]
+    if soil_metrics is None:
+        soil_metrics = soil_metric_table(fields, soil, series)
 
     blocks = [
         _panel("Fields by grower", "Field count for each grower.",
@@ -260,6 +279,31 @@ def build_dashboard(kpis: dict, fields, soil, pheno, series, weather, boundaries
         "Sustainability — water vs heat",
         "Seasonal rainfall against accumulated heat (GDD) for every field.",
         _fig_water_heat(fields, growers), "kpi_water_heat"))
+    blocks.append(_panel(
+        "Soil health — metric definitions",
+        "How each of the five soil-health metrics is built, what it represents, its "
+        "scale and direction, and how many fields it covers. All are documented "
+        "heuristics over the pipeline's SSURGO and field outputs.",
+        _fig_soil_metric_definitions(soil_metrics), "kpi_soil_defs", wide=True))
+    blocks.append(_panel(
+        "Soil health — five-metric scorecard",
+        "Six fields with SSURGO soil × five metrics. Colour is a common concern scale "
+        "(0 = best, 100 = most concern) so higher-is-better and higher-is-worse metrics "
+        "share one ramp; the cell text is the metric's own score and hover shows its "
+        "components.",
+        _fig_soil_scorecard(soil_metrics), "kpi_soil_scorecard", wide=True))
+    blocks.append(_panel(
+        "Soil health — crop stress breakdown",
+        "The four components that compose the Crop Stress Indicator for the six soil "
+        "fields; each contributes a quarter of the mean, so the stack top is the "
+        "indicator. Environmental pressure only — not pest, disease, or nutrient stress.",
+        _fig_soil_stress_breakdown(soil_metrics), "kpi_soil_stress"))
+    blocks.append(_panel(
+        "Soil health — conservation & variability",
+        "Conservation Priority (higher = more need) and Field Variability (higher = more "
+        "heterogeneous) for the six soil fields; hover shows the components and the "
+        "SSURGO map-unit spread.",
+        _fig_soil_conservation_variability(soil_metrics), "kpi_soil_consvar"))
     blocks.append(_panel(
         "Soil pH distribution",
         "Distribution of topsoil pH across the fields with SSURGO soil data; the shaded "
@@ -390,7 +434,9 @@ def main(argv: list[str] | None = None) -> int:
     boundaries = _load_boundaries()
 
     kpis = compute_kpis(fields, soil, pheno, series)
-    html = build_dashboard(kpis, fields, soil, pheno, series, weather, boundaries)
+    soil_metrics = soil_metric_table(fields, soil, series)
+    html = build_dashboard(kpis, fields, soil, pheno, series, weather, boundaries,
+                           soil_metrics=soil_metrics)
     (out_dir / "farm_kpi_dashboard.html").write_text(html, encoding="utf-8")
 
     seasonal = weather_seasonal_table(weather)
@@ -412,6 +458,21 @@ def main(argv: list[str] | None = None) -> int:
             "shannon_max": round(SHANNON_MAX, 3),
         },
         "stress_scales": STRESS_SCALES,
+        "soil_metric_scales": {
+            "soil_health": {"min": 0, "max": 100, "direction": "higher_better"},
+            "sustainability": {"min": 0, "max": 100, "direction": "higher_better"},
+            "crop_stress": {"min": 0, "max": 100, "direction": "higher_worse"},
+            "conservation_priority": {"min": 0, "max": 100,
+                                      "direction": "higher_priority"},
+            "field_variability": {"min": 0, "max": 100,
+                                  "direction": "higher_more_variable"},
+            "clay_cv_ref": CLAY_CV_REF,
+            "awc_cv_ref": AWC_CV_REF,
+            "ph_sd_ref": PH_SD_REF,
+        },
+        "soil_metric_coverage": soil_metric_coverage(soil_metrics),
+        "soil_metric_means": soil_metric_means(soil_metrics),
+        "soil_metrics": _json_records(soil_metrics),
         "weather_context": {
             "gdd_base_c": GDD_BASE_C,
             "season_months": list(WEATHER_SEASON_MONTHS),
@@ -437,9 +498,9 @@ def main(argv: list[str] | None = None) -> int:
 
     artifacts = [
         {"file": "farm_kpi_dashboard.html", "kind": "page",
-         "story": "Interactive KPI dashboard: field count, acreage, NDVI, rainfall, soil health, sustainability, exploratory panels (pH distribution, NDVI by field, correlations, ranking), a weather analysis section (rainfall trends, climate anomalies, temperature/GDD, seasonal variability, weather-to-NDVI outcome), and two geospatial maps (soil health/texture; NDVI variability/environmental stress)."},
+         "story": "Interactive KPI dashboard: field count, acreage, NDVI, rainfall, soil health, sustainability, exploratory panels (pH distribution, NDVI by field, correlations, ranking), a soil health section (metric definitions, five-metric scorecard, crop-stress breakdown, conservation/variability), a weather analysis section (rainfall trends, climate anomalies, temperature/GDD, seasonal variability, weather-to-NDVI outcome), and two geospatial maps (soil health/texture; NDVI variability/environmental stress)."},
         {"file": "farm_kpi_metrics.json", "kind": "table",
-         "story": "Computed KPI values, per grower and overall, with the soil-score scales and weather-analysis context."},
+         "story": "Computed KPI values, per grower and overall, with the soil-score and soil-metric scales, soil-metric coverage and per-field values, and weather-analysis context."},
     ]
     manifest = {
         "action": "farm_kpi_dashboard",

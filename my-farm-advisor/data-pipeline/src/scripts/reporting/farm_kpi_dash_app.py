@@ -7,10 +7,12 @@ score, and sustainability indicators) from the same EDA outputs, but as a runnin
 Dash server with grower, year, and ranking-metric callbacks that recompute the KPI
 cards and every figure. Besides the headline KPIs and per-grower panels it
 includes exploratory panels: soil pH distribution, NDVI distribution by field,
-environmental correlations, and a field ranking, a multi-year weather analysis
-section (rainfall trends, climate anomalies, temperature/GDD, seasonal variability,
-and a weather-to-NDVI outcome panel), plus two geospatial maps (soil health/texture,
-and NDVI variability/environmental stress).
+environmental correlations, and a field ranking; a soil health section (metric
+definitions, a five-metric scorecard, a crop-stress breakdown, and
+conservation/variability); a multi-year weather analysis section (rainfall trends,
+climate anomalies, temperature/GDD, seasonal variability, and a weather-to-NDVI
+outcome panel); plus two geospatial maps (soil health/texture, and NDVI
+variability/environmental stress).
 
 This is an opt-in, local/dev-only app: it binds 127.0.0.1 by default, has no
 authentication, and is meant to be run on the machine that holds the runtime data
@@ -23,8 +25,10 @@ Year scope: only the NDVI panels (the per-grower NDVI bar, the NDVI-by-field box
 the NDVI-variability markers on the stress map, the vegetation component of the
 stress score, and the map's NDVI-coverage legend) change with the year selector,
 because phenology is the only per-year product. Field count, acreage, and rainfall
-are single-epoch field metrics, and soil has no year. The weather analysis and the
-monthly rainfall trend are multi-year by design, so they ignore the year selector.
+are single-epoch field metrics, and soil has no year. The soil-health section uses
+the pooled all-year NDVI for its vegetation component, so it is year-independent
+too. The weather analysis and the monthly rainfall trend are multi-year by design,
+so they ignore the year selector.
 
 Inputs (read from the canonical runtime tree, never downloaded here):
 
@@ -75,10 +79,14 @@ from farm_kpi import (  # noqa: E402
     _fig_ndvi,
     _fig_ndvi_by_field,
     _fig_rainfall,
+    _fig_soil_conservation_variability,
     _fig_soil_health_by_field,
     _fig_soil_map,
+    _fig_soil_metric_definitions,
     _fig_soil_ph_distribution,
     _fig_soil_radar,
+    _fig_soil_scorecard,
+    _fig_soil_stress_breakdown,
     _fig_stress_map,
     _fig_sustainability_rotation,
     _fig_sustainability_soil,
@@ -94,7 +102,9 @@ from farm_kpi import (  # noqa: E402
     _load_phenology,
     _load_soil,
     _load_weather,
+    _soil_variability,
     compute_kpis,
+    soil_metric_table,
     weather_outcome_table,
     weather_seasonal_table,
 )
@@ -124,6 +134,22 @@ PANELS = [
      "Soil quality indicators per grower; only growers with soil data appear.", False),
     ("g-water-heat", "Sustainability — water vs heat",
      "Seasonal rainfall against accumulated heat (GDD) for every field.", False),
+    ("g-soil-defs", "Soil health — metric definitions",
+     "How each of the five soil-health metrics is built, what it represents, its scale "
+     "and direction, and its coverage. Documented heuristics over SSURGO and field data.",
+     True),
+    ("g-soil-scorecard", "Soil health — five-metric scorecard",
+     "Six fields with SSURGO soil × five metrics. Colour is a common concern scale "
+     "(0 = best, 100 = most concern); cell text is the metric's own score and hover shows "
+     "its components.", True),
+    ("g-soil-stress", "Soil health — crop stress breakdown",
+     "The four components that compose the Crop Stress Indicator for the six soil fields; "
+     "each contributes a quarter of the mean, so the stack top is the indicator. "
+     "Environmental pressure only — not pest, disease, or nutrient stress.", False),
+    ("g-soil-consvar", "Soil health — conservation & variability",
+     "Conservation Priority (higher = more need) and Field Variability (higher = more "
+     "heterogeneous) for the six soil fields; hover shows the components and the SSURGO "
+     "map-unit spread.", False),
     ("g-ph-dist", "Soil pH distribution",
      "Distribution of topsoil pH across the selected fields with soil; the shaded band "
      "marks the 6.5–7.0 ideal range. Only fields with soil are covered.", False),
@@ -193,10 +219,14 @@ def selection_frames(growers: list[str], year) -> dict:
     pheno_f = _filter_year(_filter_growers(PHENO, "grower", growers), year)
     series_f = _filter_year(_filter_growers(SERIES, "grower", growers), year)
     weather_f = _filter_growers(WEATHER, "grower_slug", growers)  # multi-year trend
+    series_all = _filter_growers(SERIES, "grower", growers)
     kpis = compute_kpis(fields_f, soil_f, pheno_f, series_f)
+    # Soil metrics use the pooled (all-year) NDVI, so they ignore the year selector.
+    soil_metrics = soil_metric_table(fields_f, soil_f, series_all,
+                                     variability=SOIL_VARIABILITY)
     return {
         "fields": fields_f, "soil": soil_f, "pheno": pheno_f, "series": series_f,
-        "series_all": _filter_growers(SERIES, "grower", growers),
+        "series_all": series_all, "soil_metrics": soil_metrics,
         "weather": weather_f, "growers": list(growers), "kpis": kpis,
         "boundaries": BOUNDARIES,
     }
@@ -224,6 +254,14 @@ def build_figure(graph_id: str, sel: dict, rank_metric: str = "rainfall_seasonal
         return _fig_sustainability_soil(kpis)
     if graph_id == "g-water-heat":
         return _fig_water_heat(fields_f, growers)
+    if graph_id == "g-soil-defs":
+        return _fig_soil_metric_definitions(sel["soil_metrics"])
+    if graph_id == "g-soil-scorecard":
+        return _fig_soil_scorecard(sel["soil_metrics"])
+    if graph_id == "g-soil-stress":
+        return _fig_soil_stress_breakdown(sel["soil_metrics"])
+    if graph_id == "g-soil-consvar":
+        return _fig_soil_conservation_variability(sel["soil_metrics"])
     if graph_id == "g-ph-dist":
         return _fig_soil_ph_distribution(kpis)
     if graph_id == "g-ndvi-fields":
@@ -288,6 +326,7 @@ PHENO, SERIES = _load_phenology(
 )
 WEATHER = _load_weather()
 BOUNDARIES = _load_boundaries()
+SOIL_VARIABILITY = _soil_variability(SOIL)
 
 GROWERS = sorted(str(g) for g in FIELDS["grower_slug"].dropna().unique())
 _years: set[int] = set()

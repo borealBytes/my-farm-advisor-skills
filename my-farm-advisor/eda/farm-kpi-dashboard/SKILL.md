@@ -4,8 +4,10 @@ description: >
   Interactive Plotly farm KPI dashboard for My Farm Advisor. Use when a request
   needs headline farm KPIs (total field count, total acreage, average NDVI,
   average rainfall, a soil health score, and sustainability indicators) in one
-  self-contained HTML page, with exploratory panels (soil pH distribution, NDVI by
-  field, environmental correlations, and a field ranking) and a multi-year weather
+  self-contained HTML page, with a soil health section that defines and scores five
+  metrics (Soil Health, Sustainability, Crop Stress, Conservation Priority, Field
+  Variability), exploratory panels (soil pH distribution, NDVI by field,
+  environmental correlations, and a field ranking), and a multi-year weather
   analysis section (rainfall trends, climate anomalies, temperature/GDD, seasonal
   variability, and a weather-to-NDVI outcome panel).
   It reads the field EDA, NDVI phenology, SSURGO soil, daily-weather, and field
@@ -44,6 +46,7 @@ below); the static self-contained page stays the canonical deliverable.
 Use this subskill when a request asks for:
 
 - a single dashboard with total field count, total acreage, average NDVI, average rainfall, soil health, and sustainability indicators;
+- a soil health section that explains how Soil Health, Sustainability, Crop Stress, Conservation Priority, and Field Variability are built and what each represents;
 - per-grower KPI breakdowns and a soil health score across the fields with soil data;
 - a self-contained interactive HTML page that can be served privately, with no CDN, server, or report/PDF rebuild;
 - an opt-in local Plotly Dash app of the same KPIs with grower, year, and ranking-metric filters.
@@ -55,7 +58,7 @@ for the Leaflet grower maps); or re-downloading or re-computing data. For a
 filtered live view, use the opt-in Dash app below — the self-contained page stays
 static by design.
 
-## What It Renders
+## KPIs
 
 | KPI | Source | Coverage |
 | --- | --- | --- |
@@ -67,6 +70,18 @@ static by design.
 
 Each KPI carries its own coverage label because the KPIs do not share one
 population.
+
+The **soil health section** adds four panels over the six fields with SSURGO soil:
+a **metric-definitions table** (how each of the five metrics is built, what it
+represents, its scale and direction, and its coverage), a **five-metric
+scorecard** heatmap (Soil Health, Sustainability, Crop Stress, Conservation
+Priority, Field Variability on one common sample; colour is a shared concern scale
+where 0 = best and 100 = most concern, while the cell text is the metric's own
+score), a **crop-stress breakdown** (the four components stacked as quarters of
+the mean), and **conservation & variability** ranked bars. Soil Health,
+Conservation Priority, and Field Variability cover the six soil fields;
+Sustainability and Crop Stress are filled for all fields from the components each
+one has.
 
 ## What It Renders
 
@@ -101,7 +116,9 @@ one has.
   and
   `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/ndvi-phenology-eda/output/assignment-3/`,
   plus the per-field SSURGO summaries under
-  `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/growers/*/farms/*/fields/*/soil/ssurgo_summary.csv`,
+  `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/growers/*/farms/*/fields/*/soil/ssurgo_summary.csv`
+  (the Field Variability Rating also reads the sibling `ssurgo_full.csv` and
+  `ssurgo_soil_types.geojson`),
   the daily-weather files under `.../weather/daily_weather.csv`, and the field
   boundaries under `.../boundary/field_boundary.geojson`.
   Run those generators first (or pass `--field-eda-dir` / `--phenology-dir`).
@@ -139,14 +156,15 @@ exploration. It is additive and **local/dev only**: it binds `127.0.0.1`, has no
 authentication, and never replaces the static page (which stays canonical).
 
 - **Filters**: a grower multi-select, a year selector, and a field-ranking metric
-  dropdown drive the KPI cards and all twenty-one `dcc.Graph` panels.
+  dropdown drive the KPI cards and all twenty-five `dcc.Graph` panels.
 - **Year scope**: only the NDVI panels (per-grower NDVI bar, NDVI-by-field box,
   NDVI-variability markers and the vegetation component of the stress map, and the
   map's NDVI-coverage legend) change with the year, because phenology is
   the only per-year product. Field count, acreage, and rainfall are single-epoch
   field metrics and soil has no year — the app labels this. The monthly rainfall
-  trend and the weather analysis section are multi-year by design and ignore the
-  year selector.
+  trend, the weather analysis section, and the soil-health section (which uses the
+  pooled all-year NDVI for its vegetation component) are multi-year by design and
+  ignore the year selector.
 - **Missing coverage**: `ne-grower` has no NDVI or soil, so those cards and
   panels render empty with an explicit "—" rather than being dropped.
 - **Shared logic**: both the static page and the app import
@@ -175,6 +193,12 @@ weather cell are not independent samples; the weather analysis is multi-year and
 its anomalies are relative to the five-year record, not a 30-year climate norm;
 the weather-to-NDVI outcome panel is an exploratory association over 30 field-years,
 not a yield model; and the centroid map is schematic, not a tiled basemap.
+The five soil-health metrics are documented heuristics: Conservation Priority is
+a relative prioritisation, not a cost-benefit model; the Crop Stress Indicator is
+environmental pressure only, not pest, disease, or nutrient stress; and Field
+Variability is within-field soil heterogeneity from SSURGO map units, not NDVI or
+yield variability. Soil Health, Conservation Priority, and Field Variability cover
+only the six fields with SSURGO soil.
 `ne-grower` has boundaries and weather but no downloaded NDVI or soil, so its NDVI
 and soil KPIs are reported as missing rather than dropped.
 

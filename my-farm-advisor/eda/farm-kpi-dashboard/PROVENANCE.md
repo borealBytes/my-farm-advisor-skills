@@ -60,10 +60,18 @@ for the full upstream records.
   targets.
 - **Average NDVI** is the mean of cloud-screened scene values, a greenness
   index, not a biophysical crop variable.
-- **Exploratory panels** (pH distribution, NDVI by field, rainfall trend,
-  environmental correlation, field ranking) are descriptive. The correlation
-  panel runs on complete-case fields only — six fields here — so it is a
-  screening aid, not a statistical test, and the page labels its sample size.
+- **Exploratory panels** (pH distribution, NDVI by field, environmental
+  correlation, field ranking) are descriptive. The correlation panel runs on
+  complete-case fields only — six fields here — so it is a screening aid, not a
+  statistical test, and the page labels its sample size.
+- **Weather analysis** derives seasonal rainfall and GDD from the per-field NASA
+  POWER daily weather. GDD uses the field-EDA convention (mean method, base 10 °C,
+  Apr–Sep), so it reconciles with `gdd_seasonal_mean`. Anomalies are relative to
+  the 2021–2025 monthly record, **not** a 30-year climate norm. The
+  weather-to-NDVI outcome panel covers the six fields with scenes (30 field-years)
+  and is an exploratory association, not a yield model. The season window, GDD
+  base, baseline years, and outcome sample size are echoed into
+  `farm_kpi_metrics.json` under `weather_context`.
 - **Environmental stress** is a documented heuristic composite over the
   components available for each field: water (seasonal rain vs 600/420 mm), heat
   (GDD vs 1600/2200), erosion (`erosion_risk`), and vegetation (mean NDVI vs
@@ -99,6 +107,8 @@ for the full upstream records.
 - `weather` — the count and paths of the daily-weather files read.
 - `boundaries` — the count and paths of the field-boundary GeoJSON files read.
 - `kpis` — the headline overall KPI values.
+- `weather_context` (in `farm_kpi_metrics.json`) — GDD base, season months,
+  anomaly baseline years, and the weather-to-NDVI sample size.
 - `caveats` — the shared story caveats.
 
 ## Policy decisions

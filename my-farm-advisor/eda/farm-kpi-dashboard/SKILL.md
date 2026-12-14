@@ -5,9 +5,11 @@ description: >
   needs headline farm KPIs (total field count, total acreage, average NDVI,
   average rainfall, a soil health score, and sustainability indicators) in one
   self-contained HTML page, with exploratory panels (soil pH distribution, NDVI by
-  field, monthly rainfall trend, environmental correlations, and a field ranking).
-  It reads the field EDA, NDVI phenology, SSURGO soil, and daily-weather outputs
-  the pipeline already wrote; it downloads nothing and re-runs no
+  field, environmental correlations, and a field ranking) and a multi-year weather
+  analysis section (rainfall trends, climate anomalies, temperature/GDD, seasonal
+  variability, and a weather-to-NDVI outcome panel).
+  It reads the field EDA, NDVI phenology, SSURGO soil, daily-weather, and field
+  boundary outputs the pipeline already wrote; it downloads nothing and re-runs no
   upstream product.
 license: Apache-2.0
 metadata:
@@ -69,12 +71,21 @@ population.
 ## What It Renders
 
 Beyond the six KPI cards and the per-grower/sustainability panels, both surfaces
-add exploratory panels: a **soil pH distribution**, an **NDVI distribution by
-field**, a **monthly rainfall trend by year**, an **environmental-variable
-correlation heatmap**, and a **field ranking** (the app ranks by rainfall, NDVI,
-soil health, or acreage). The pH and correlation panels cover only the fields
-with soil/NDVI data (six fields here), so they are exploratory, not statistical;
-the rainfall-trend and rainfall-ranking panels cover all fields with weather.
+add four exploratory panels: a **soil pH distribution**, an **NDVI distribution by
+field**, an **environmental-variable correlation heatmap**, and a **field ranking**
+(the app ranks by rainfall, NDVI, soil health, or acreage). The pH and correlation
+panels cover only the fields with soil/NDVI data (six fields here), so they are
+exploratory, not statistical; the rainfall-ranking panel covers all fields with
+weather.
+
+A multi-year **weather analysis** section adds five panels: **rainfall trends**
+(monthly by year with the growing season shaded), **climate-anomaly heatmaps**
+(precipitation and temperature vs the 2021–2025 record), **temperature and
+cumulative GDD** (mean method, base 10 °C, Apr–Sep), **seasonal variability**
+(field-year rainfall/GDD spread by year), and a **weather-to-NDVI outcome** scatter
+with a linear fit (six fields × five years, n = 30). The section ignores the year
+selector; anomalies use a five-year baseline, not a 30-year norm, and the outcome
+link is exploratory.
 
 Two **geospatial** maps draw the real field polygons (no basemap tiles): one fills
 them by soil health with texture/drainage in hover, the other by a documented
@@ -90,7 +101,9 @@ one has.
   and
   `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/ndvi-phenology-eda/output/assignment-3/`,
   plus the per-field SSURGO summaries under
-  `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/growers/*/farms/*/fields/*/soil/ssurgo_summary.csv`.
+  `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/growers/*/farms/*/fields/*/soil/ssurgo_summary.csv`,
+  the daily-weather files under `.../weather/daily_weather.csv`, and the field
+  boundaries under `.../boundary/field_boundary.geojson`.
   Run those generators first (or pass `--field-eda-dir` / `--phenology-dir`).
 - Run the generator from the installed runtime copy, not from this checkout:
   `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python ${DATA_PIPELINE_DATA_ROOT}/data-pipeline/src/scripts/reporting/generate_farm_kpi_dashboard.py ...`
@@ -126,13 +139,14 @@ exploration. It is additive and **local/dev only**: it binds `127.0.0.1`, has no
 authentication, and never replaces the static page (which stays canonical).
 
 - **Filters**: a grower multi-select, a year selector, and a field-ranking metric
-  dropdown drive the KPI cards and all seventeen `dcc.Graph` panels.
+  dropdown drive the KPI cards and all twenty-one `dcc.Graph` panels.
 - **Year scope**: only the NDVI panels (per-grower NDVI bar, NDVI-by-field box,
   NDVI-variability markers and the vegetation component of the stress map, and the
   map's NDVI-coverage legend) change with the year, because phenology is
   the only per-year product. Field count, acreage, and rainfall are single-epoch
   field metrics and soil has no year — the app labels this. The monthly rainfall
-  trend is multi-year by design and ignores the year selector.
+  trend and the weather analysis section are multi-year by design and ignore the
+  year selector.
 - **Missing coverage**: `ne-grower` has no NDVI or soil, so those cards and
   panels render empty with an explicit "—" rather than being dropped.
 - **Shared logic**: both the static page and the app import
@@ -157,9 +171,12 @@ visible. Keep the shared caveats: the soil health score is a documented
 heuristic composite, not a validated agronomic index; average NDVI is the mean of
 cloud-screened scene values, a greenness index rather than a biophysical crop
 variable; average rainfall pools per-field NASA POWER means, so fields sharing a
-weather cell are not independent samples; and the centroid map is schematic, not
-a tiled basemap. `ne-grower` has boundaries and weather but no downloaded NDVI or
-soil, so its NDVI and soil KPIs are reported as missing rather than dropped.
+weather cell are not independent samples; the weather analysis is multi-year and
+its anomalies are relative to the five-year record, not a 30-year climate norm;
+the weather-to-NDVI outcome panel is an exploratory association over 30 field-years,
+not a yield model; and the centroid map is schematic, not a tiled basemap.
+`ne-grower` has boundaries and weather but no downloaded NDVI or soil, so its NDVI
+and soil KPIs are reported as missing rather than dropped.
 
 ## Related
 

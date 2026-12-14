@@ -29,6 +29,7 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import plotly.io as pio
+from plotly.subplots import make_subplots
 
 try:  # Imported as a top-level module from scripts/lib on sys.path.
     from paths import DATA_ROOT, GROWERS_ROOT
@@ -67,6 +68,8 @@ CAVEATS = [
     "ne-grower has boundaries and weather but no downloaded NDVI or soil, so its NDVI and soil KPIs are reported as missing.",
     "The soil pH distribution and environmental correlation panels cover only the fields with soil and NDVI data here (six fields), so they are exploratory, not statistical.",
     "The geospatial maps are schematic (no basemap tiles): soil-health and texture fills cover the six fields with SSURGO soil, NDVI-variability markers the six fields with scenes, and the environmental-stress score is a documented heuristic over the available components, so it is relative and exploratory.",
+    "The weather analysis is multi-year (2021–2025) and ignores the year selector; anomalies are relative to the five-year monthly record here, not a 30-year climate norm, so they flag deviations from this short baseline rather than long-run climate anomalies.",
+    "Weather panels cover all 30 fields from NASA POWER daily means; fields sharing a weather cell are not independent samples. The weather→NDVI panel covers only the six fields with scenes (30 field-years) and is exploratory, not a yield model.",
 ]
 
 # Exploratory-panel helpers (shared by the static page and the Dash app).
@@ -115,6 +118,13 @@ STRESS_SCALES = {
 }
 SOIL_MAP_SCALE = "YlGn"       # low soil health -> pale, high -> green
 STRESS_MAP_SCALE = "RdYlGn_r"  # low stress -> green, high -> red
+
+# Weather-analysis conventions (match the field EDA: mean-method GDD, base 10 C,
+# Apr-Sep season totals) so the panels reconcile with gdd_seasonal_mean.
+GDD_BASE_C = 10.0
+WEATHER_SEASON_MONTHS = (4, 9)
+ANOMALY_PRECIP_SCALE = "BrBG"    # brown = dry, green = wet
+ANOMALY_TEMP_SCALE = "RdBu_r"    # blue = cool, red = warm
 
 
 # --------------------------------------------------------------------------- #
@@ -221,7 +231,7 @@ def _load_weather() -> pd.DataFrame:
     """Per-field daily weather (NASA POWER) for every field that has it."""
     frames: list[pd.DataFrame] = []
     pattern = "*/farms/*/fields/*/weather/daily_weather.csv"
-    keep = {"field_id", "date", "T2M", "PRECTOTCORR"}
+    keep = {"field_id", "date", "T2M", "T2M_MAX", "T2M_MIN", "PRECTOTCORR"}
     for path in sorted(GROWERS_ROOT.glob(pattern)):
         parts = path.parts
         try:
@@ -694,32 +704,366 @@ def _fig_ndvi_by_field(series: pd.DataFrame) -> go.Figure:
     return fig
 
 
-def _fig_rainfall_trend(weather: pd.DataFrame) -> go.Figure:
-    """Monthly total precipitation by year, averaged over the supplied fields."""
+# --------------------------------------------------------------------------- #
+# weather analysis (shared by the static page and the Dash app)
+# --------------------------------------------------------------------------- #
+
+
+def _weather_daily(weather: pd.DataFrame) -> pd.DataFrame:
+    """Daily weather with parsed dates, year/month/day-of-year, and mean-method GDD."""
+    if weather is None or weather.empty or "date" not in weather.columns:
+        return pd.DataFrame()
+    w = weather.copy()
+    w["date"] = pd.to_datetime(w["date"], errors="coerce")
+    w = w.dropna(subset=["date"]).copy()
+    w["field_id"] = w["field_id"].astype(str)
+    w["year"] = w["date"].dt.year
+    w["month"] = w["date"].dt.month
+    w["doy"] = w["date"].dt.day_of_year
+    if {"T2M_MAX", "T2M_MIN"} <= set(w.columns):
+        w["gdd"] = ((w["T2M_MAX"] + w["T2M_MIN"]) / 2.0 - GDD_BASE_C).clip(lower=0.0)
+    return w
+
+
+def weather_seasonal_table(weather: pd.DataFrame) -> pd.DataFrame:
+    """Per field-year seasonal (Apr–Sep) rainfall and GDD, plus annual rainfall."""
+    w = _weather_daily(weather)
+    if w.empty or "PRECTOTCORR" not in w.columns:
+        return pd.DataFrame()
+    season = w[w["month"].between(WEATHER_SEASON_MONTHS[0], WEATHER_SEASON_MONTHS[1])]
+    if season.empty:
+        return pd.DataFrame()
+    aggs = {"rain": ("PRECTOTCORR", "sum")}
+    if "gdd" in season.columns:
+        aggs["gdd"] = ("gdd", "sum")
+    if "T2M" in season.columns:
+        aggs["tmean"] = ("T2M", "mean")
+    rows = season.groupby(["field_id", "year"], as_index=False).agg(**aggs)
+    annual = (w.groupby(["field_id", "year"], as_index=False)["PRECTOTCORR"]
+              .sum().rename(columns={"PRECTOTCORR": "rain_annual"}))
+    return rows.merge(annual, on=["field_id", "year"], how="left")
+
+
+def weather_monthly_climatology(weather: pd.DataFrame) -> pd.DataFrame:
+    """Year × month rainfall/temperature and their anomaly vs the record mean."""
+    w = _weather_daily(weather)
+    if w.empty or "PRECTOTCORR" not in w.columns:
+        return pd.DataFrame()
+    aggs = {"rain": ("PRECTOTCORR", "sum")}
+    if "T2M" in w.columns:
+        aggs["tmean"] = ("T2M", "mean")
+    per_field = w.groupby(["field_id", "year", "month"], as_index=False).agg(**aggs)
+    mean_aggs = {"rain": ("rain", "mean")}
+    if "tmean" in per_field.columns:
+        mean_aggs["tmean"] = ("tmean", "mean")
+    monthly = per_field.groupby(["year", "month"], as_index=False).agg(**mean_aggs)
+    if monthly.empty:
+        return pd.DataFrame()
+    clim_aggs = {"rain_clim": ("rain", "mean")}
+    if "tmean" in monthly.columns:
+        clim_aggs["tmean_clim"] = ("tmean", "mean")
+    clim = monthly.groupby("month", as_index=False).agg(**clim_aggs)
+    out = monthly.merge(clim, on="month", how="left")
+    out["rain_anomaly"] = out["rain"] - out["rain_clim"]
+    if "tmean" in out.columns:
+        out["t_anomaly"] = out["tmean"] - out["tmean_clim"]
+    for src, dst in (("rain", "rain_z"), ("tmean", "t_z")):
+        if src not in out.columns:
+            continue
+        group = out.groupby("month")[src]
+        mean = group.transform("mean")
+        std = group.transform("std").replace(0.0, np.nan)
+        out[dst] = (out[src] - mean) / std
+    return out.sort_values(["year", "month"]).reset_index(drop=True)
+
+
+def weather_outcome_table(series: pd.DataFrame, seasonal: pd.DataFrame) -> pd.DataFrame:
+    """Field-year mean NDVI joined to seasonal rainfall and GDD."""
+    if series is None or series.empty or "ndvi" not in series.columns:
+        return pd.DataFrame()
+    if seasonal is None or seasonal.empty:
+        return pd.DataFrame()
+    s = series.copy()
+    s["field_id"] = s["field_id"].astype(str)
+    s["date"] = pd.to_datetime(s["date"], errors="coerce")
+    s = s.dropna(subset=["date", "ndvi"])
+    if s.empty:
+        return pd.DataFrame()
+    s["year"] = s["date"].dt.year
+    aggs = {"mean_ndvi": ("ndvi", "mean"), "scenes": ("ndvi", "count")}
+    if "grower" in s.columns:
+        aggs["grower"] = ("grower", "first")
+    ndvi = s.groupby(["field_id", "year"], as_index=False).agg(**aggs)
+    return seasonal.merge(ndvi, on=["field_id", "year"], how="inner")
+
+
+def _fig_weather_rainfall(weather: pd.DataFrame) -> go.Figure:
+    """Monthly rainfall by year, growing season shaded, with the record monthly mean."""
     fig = go.Figure()
+    monthly = pd.DataFrame()
     if weather is not None and not weather.empty and "PRECTOTCORR" in weather.columns:
-        w = weather[["field_id", "date", "PRECTOTCORR"]].copy()
-        w["date"] = pd.to_datetime(w["date"], errors="coerce")
-        w = w.dropna(subset=["date", "PRECTOTCORR"])
+        w = _weather_daily(weather)
         if not w.empty:
-            w["year"] = w["date"].dt.year
-            w["month"] = w["date"].dt.month
-            per_field = w.groupby(["field_id", "year", "month"], as_index=False)["PRECTOTCORR"].sum()
-            monthly = per_field.groupby(["year", "month"], as_index=False)["PRECTOTCORR"].mean()
-            for i, year in enumerate(sorted(int(y) for y in monthly["year"].unique())):
-                sub = monthly[monthly["year"] == year].sort_values("month")
-                fig.add_trace(go.Scatter(
-                    x=sub["month"], y=sub["PRECTOTCORR"], mode="lines+markers", name=str(year),
-                    line=dict(color=YEAR_COLORS[i % len(YEAR_COLORS)], width=2),
-                    customdata=[MONTH_LABELS[m - 1] for m in sub["month"]],
-                    hovertemplate="<b>" + str(year) + "</b> %{customdata}<br>%{y:.0f} mm<extra></extra>",
-                ))
-    fig.update_layout(height=380, template="plotly_white",
+            per_field = w.groupby(["field_id", "year", "month"], as_index=False)[
+                "PRECTOTCORR"].sum()
+            monthly = per_field.groupby(["year", "month"], as_index=False)[
+                "PRECTOTCORR"].mean()
+    if not monthly.empty:
+        mean_month = monthly.groupby("month")["PRECTOTCORR"].mean()
+        for i, year in enumerate(sorted(int(y) for y in monthly["year"].unique())):
+            sub = monthly[monthly["year"] == year].sort_values("month")
+            customdata = [[MONTH_LABELS[m - 1], float(mean_month.get(m, np.nan))]
+                          for m in sub["month"]]
+            fig.add_trace(go.Scatter(
+                x=sub["month"], y=sub["PRECTOTCORR"], mode="lines+markers",
+                name=str(year), line=dict(color=YEAR_COLORS[i % len(YEAR_COLORS)], width=2),
+                customdata=customdata,
+                hovertemplate=("<b>" + str(year) + "</b> %{customdata[0]}<br>"
+                               "%{y:.0f} mm · record mean %{customdata[1]:.0f} mm<extra></extra>"),
+            ))
+        fig.add_trace(go.Scatter(
+            x=list(range(1, 13)), y=[mean_month.get(m, np.nan) for m in range(1, 13)],
+            mode="lines", name="Record mean",
+            line=dict(color="#666666", width=1.5, dash="dash"),
+            customdata=MONTH_LABELS,
+            hovertemplate="%{customdata} record mean %{y:.0f} mm<extra></extra>",
+        ))
+    fig.add_vrect(x0=WEATHER_SEASON_MONTHS[0] - 0.5, x1=WEATHER_SEASON_MONTHS[1] + 0.5,
+                  fillcolor="#7bc96f", opacity=0.08, line_width=0, layer="below")
+    fig.update_layout(height=400, template="plotly_white",
                       xaxis=dict(title="Month", tickmode="array",
                                  tickvals=list(range(1, 13)), ticktext=MONTH_LABELS),
                       yaxis_title="Monthly rainfall (mm)",
                       legend=dict(orientation="h", y=1.02, x=0),
                       margin=dict(l=60, r=20, t=30, b=50))
+    return fig
+
+
+def _fig_weather_anomalies(weather: pd.DataFrame) -> go.Figure:
+    """Year × month precipitation and temperature anomalies vs the record mean."""
+    fig = make_subplots(
+        rows=1, cols=2,
+        subplot_titles=("Precipitation anomaly (mm)", "Temperature anomaly (°C)"),
+        horizontal_spacing=0.18,
+    )
+    clim = weather_monthly_climatology(weather)
+    if not clim.empty:
+        years = sorted(int(y) for y in clim["year"].unique())
+        months = list(range(1, 13))
+
+        def _grid(value_col: str, z_col: str) -> tuple[list, list]:
+            z, zs = [], []
+            for year in years:
+                row_z, row_s = [], []
+                for month in months:
+                    hit = clim[(clim["year"] == year) & (clim["month"] == month)]
+                    if hit.empty:
+                        row_z.append(np.nan)
+                        row_s.append(np.nan)
+                    else:
+                        row_z.append(float(hit[value_col].iloc[0]))
+                        row_s.append(float(hit[z_col].iloc[0])
+                                     if z_col in hit.columns else np.nan)
+                z.append(row_z)
+                zs.append(row_s)
+            return z, zs
+
+        rain_anom, rain_z = _grid("rain_anomaly", "rain_z")
+        fig.add_trace(go.Heatmap(
+            z=rain_anom, x=MONTH_LABELS, y=[str(y) for y in years],
+            customdata=rain_z, colorscale=ANOMALY_PRECIP_SCALE, zmid=0,
+            xgap=1, ygap=1,
+            colorbar=dict(title="mm", len=0.72, x=0.44, xanchor="left"),
+            hovertemplate=("%{y} %{x}<br>rain anomaly %{z:.0f} mm "
+                           "(z %{customdata:.2f})<extra></extra>"),
+        ), row=1, col=1)
+        if "t_anomaly" in clim.columns:
+            temp_anom, temp_z = _grid("t_anomaly", "t_z")
+            fig.add_trace(go.Heatmap(
+                z=temp_anom, x=MONTH_LABELS, y=[str(y) for y in years],
+                customdata=temp_z, colorscale=ANOMALY_TEMP_SCALE, zmid=0,
+                xgap=1, ygap=1,
+                colorbar=dict(title="°C", len=0.72, x=1.02, xanchor="left"),
+                hovertemplate=("%{y} %{x}<br>temp anomaly %{z:.1f} °C "
+                               "(z %{customdata:.2f})<extra></extra>"),
+            ), row=1, col=2)
+    fig.update_layout(height=400, template="plotly_white",
+                      margin=dict(l=60, r=100, t=60, b=50))
+    fig.update_yaxes(autorange="reversed")
+    return fig
+
+
+def _fig_weather_temp_gdd(weather: pd.DataFrame) -> go.Figure:
+    """Monthly temperature range and cumulative growing degree days by year."""
+    fig = make_subplots(
+        rows=1, cols=2,
+        subplot_titles=("Monthly temperature (°C)", "Cumulative GDD (base 10 °C)"),
+        horizontal_spacing=0.10,
+    )
+    w = _weather_daily(weather)
+    if not w.empty and "T2M" in w.columns:
+        aggs = {"t": ("T2M", "mean")}
+        if "T2M_MIN" in w.columns:
+            aggs["tmin"] = ("T2M_MIN", "mean")
+        if "T2M_MAX" in w.columns:
+            aggs["tmax"] = ("T2M_MAX", "mean")
+        monthly = w.groupby("month", as_index=False).agg(**aggs).sort_values("month")
+        if {"tmin", "tmax"} <= set(monthly.columns):
+            band_x = list(monthly["month"]) + list(monthly["month"])[::-1]
+            band_y = list(monthly["tmax"]) + list(monthly["tmin"])[::-1]
+            fig.add_trace(go.Scatter(
+                x=band_x, y=band_y, fill="toself", mode="lines",
+                line=dict(width=0), fillcolor="rgba(176,122,30,0.18)",
+                hoverinfo="skip", showlegend=False), row=1, col=1)
+        fig.add_trace(go.Scatter(
+            x=monthly["month"], y=monthly["t"], mode="lines+markers", name="Mean T",
+            line=dict(color="#B07A1E", width=2),
+            customdata=[MONTH_LABELS[m - 1] for m in monthly["month"]],
+            hovertemplate="%{customdata}: %{y:.1f} °C<extra></extra>"), row=1, col=1)
+
+    if "gdd" in w.columns:
+        season = w[w["month"].between(WEATHER_SEASON_MONTHS[0],
+                                      WEATHER_SEASON_MONTHS[1])].copy()
+        if not season.empty:
+            season = season.sort_values(["field_id", "year", "date"])
+            season["season_day"] = season.groupby(["field_id", "year"]).cumcount() + 1
+            season["cum_gdd"] = season.groupby(["field_id", "year"])["gdd"].cumsum()
+            curves = season.groupby(["year", "season_day"], as_index=False)[
+                "cum_gdd"].mean()
+            ref = pd.Timestamp("2023-04-01")
+            curves["md"] = (ref + pd.to_timedelta(curves["season_day"] - 1, unit="D")
+                            ).dt.strftime("%b %d")
+            finals = []
+            for i, year in enumerate(sorted(int(y) for y in curves["year"].unique())):
+                sub = curves[curves["year"] == year].sort_values("season_day")
+                if sub.empty:
+                    continue
+                finals.append(float(sub["cum_gdd"].iloc[-1]))
+                fig.add_trace(go.Scatter(
+                    x=sub["season_day"], y=sub["cum_gdd"], mode="lines", name=str(year),
+                    line=dict(color=YEAR_COLORS[i % len(YEAR_COLORS)], width=2),
+                    customdata=sub["md"],
+                    hovertemplate=("<b>" + str(year) + "</b> %{customdata}<br>"
+                                   "cumulative %{y:.0f} °C·d<extra></extra>"),
+                ), row=1, col=2)
+            if finals:
+                mean_final = float(np.mean(finals))
+                fig.add_hline(
+                    y=mean_final, line=dict(color="#666666", width=1.2, dash="dash"),
+                    annotation_text=f"season mean {mean_final:.0f}",
+                    annotation_position="bottom right", row=1, col=2)
+            tickvals = [1, 31, 62, 92, 123, 154, 184]
+            fig.update_xaxes(tickmode="array", tickvals=tickvals,
+                             ticktext=["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct"],
+                             row=1, col=2)
+
+    fig.update_xaxes(tickmode="array", tickvals=list(range(1, 13)),
+                     ticktext=MONTH_LABELS, row=1, col=1)
+    fig.update_yaxes(title_text="°C", row=1, col=1)
+    fig.update_yaxes(title_text="Cumulative GDD", row=1, col=2)
+    fig.update_xaxes(title_text="Month", row=1, col=1)
+    fig.update_xaxes(title_text="Growing season", row=1, col=2)
+    fig.update_layout(height=420, template="plotly_white",
+                      legend=dict(orientation="h", y=1.12, x=1.0, xanchor="right"),
+                      margin=dict(l=60, r=20, t=60, b=50))
+    return fig
+
+
+def _fig_weather_variability(seasonal: pd.DataFrame) -> go.Figure:
+    """Field-year seasonal rainfall and GDD distributions by year."""
+    fig = make_subplots(
+        rows=1, cols=2,
+        subplot_titles=("Seasonal rainfall (mm)", "Seasonal GDD (°C·d)"),
+        horizontal_spacing=0.10,
+    )
+    if seasonal is not None and not seasonal.empty:
+        for i, year in enumerate(sorted(int(y) for y in seasonal["year"].unique())):
+            sub = seasonal[seasonal["year"] == year]
+            color = YEAR_COLORS[i % len(YEAR_COLORS)]
+            fig.add_trace(go.Box(
+                y=sub["rain"], name=str(year), marker_color=color, line_color=color,
+                boxpoints="all", jitter=0.45, pointpos=0,
+                marker=dict(size=4, opacity=0.7),
+                hovertemplate=("<b>" + str(year) + "</b><br>%{y:.0f} mm<extra></extra>"),
+                showlegend=False), row=1, col=1)
+            if "gdd" in sub.columns:
+                fig.add_trace(go.Box(
+                    y=sub["gdd"], name=str(year), marker_color=color, line_color=color,
+                    boxpoints="all", jitter=0.45, pointpos=0,
+                    marker=dict(size=4, opacity=0.7),
+                    hovertemplate=("<b>" + str(year) + "</b><br>%{y:.0f} °C·d<extra></extra>"),
+                    showlegend=False), row=1, col=2)
+    fig.update_yaxes(title_text="Seasonal rainfall (mm)", row=1, col=1)
+    fig.update_yaxes(title_text="Seasonal GDD (°C·d)", row=1, col=2)
+    fig.update_xaxes(title_text="Year", row=1, col=1)
+    fig.update_xaxes(title_text="Year", row=1, col=2)
+    fig.update_layout(height=420, template="plotly_white", showlegend=False,
+                      margin=dict(l=60, r=20, t=50, b=50))
+    return fig
+
+
+def _fig_weather_outcome(outcome: pd.DataFrame) -> go.Figure:
+    """Mean NDVI against seasonal rainfall and GDD (field-years; exploratory)."""
+    fig = make_subplots(
+        rows=1, cols=2,
+        subplot_titles=("NDVI vs seasonal rainfall", "NDVI vs seasonal GDD"),
+        horizontal_spacing=0.10,
+    )
+    if outcome is not None and not outcome.empty and "mean_ndvi" in outcome.columns:
+        growers = (sorted(str(g) for g in outcome["grower"].dropna().unique())
+                   if "grower" in outcome.columns else [])
+        colors = {g: GROWER_COLORS[i % len(GROWER_COLORS)]
+                  for i, g in enumerate(growers)}
+        for xcol, unit, col in (("rain", "mm", 1), ("gdd", "°C·d", 2)):
+            if xcol not in outcome.columns:
+                continue
+            sub = outcome.dropna(subset=[xcol, "mean_ndvi"])
+            if sub.empty:
+                continue
+            if growers:
+                for grower in growers:
+                    s = sub[sub["grower"] == grower]
+                    if s.empty:
+                        continue
+                    customdata = [[str(r["field_id"]), int(r["year"]),
+                                   float(r[xcol]), float(r["mean_ndvi"])]
+                                  for _, r in s.iterrows()]
+                    fig.add_trace(go.Scatter(
+                        x=s[xcol], y=s["mean_ndvi"], mode="markers", name=grower,
+                        marker=dict(size=9, color=colors[grower],
+                                    line=dict(width=0.5, color="white")),
+                        customdata=customdata,
+                        hovertemplate=("<b>%{customdata[0]}</b> %{customdata[1]}<br>"
+                                       "%{customdata[2]:.0f} " + unit +
+                                       " · NDVI %{customdata[3]:.3f}<extra></extra>"),
+                        showlegend=(col == 1)), row=1, col=col)
+            else:
+                fig.add_trace(go.Scatter(
+                    x=sub[xcol], y=sub["mean_ndvi"], mode="markers",
+                    showlegend=False), row=1, col=col)
+            x = sub[xcol].astype(float).to_numpy()
+            y = sub["mean_ndvi"].astype(float).to_numpy()
+            if len(x) >= 2 and float(x.max() - x.min()) > 0:
+                slope, intercept = np.polyfit(x, y, 1)
+                xs = np.linspace(x.min(), x.max(), 50)
+                fig.add_trace(go.Scatter(
+                    x=xs, y=slope * xs + intercept, mode="lines",
+                    line=dict(color="#444444", width=1.5, dash="dash"),
+                    hoverinfo="skip", showlegend=False), row=1, col=col)
+                r = float(np.corrcoef(x, y)[0, 1])
+                fig.add_annotation(
+                    x=0.03, y=0.97,
+                    xref="x domain" if col == 1 else "x2 domain",
+                    yref="y domain" if col == 1 else "y2 domain",
+                    text=f"r = {r:+.2f} · n = {len(x)}", showarrow=False,
+                    align="left", font=dict(size=11, color="#333333"))
+    fig.update_xaxes(title_text="Seasonal rainfall (mm)", row=1, col=1)
+    fig.update_xaxes(title_text="Seasonal GDD (°C·d)", row=1, col=2)
+    fig.update_yaxes(title_text="Mean NDVI", row=1, col=1)
+    fig.update_yaxes(title_text="Mean NDVI", row=1, col=2)
+    fig.update_layout(height=420, template="plotly_white",
+                      legend=dict(orientation="h", y=1.12, x=0),
+                      margin=dict(l=60, r=20, t=60, b=50))
     return fig
 
 

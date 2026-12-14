@@ -56,6 +56,19 @@ shared caveats with the page.
   the correlation sample size (`n`); do not present them as statistical tests.
 - The monthly rainfall trend is multi-year by design and ignores the year
   selector; do not collapse it to a single year.
+
+## Weather-analysis rule
+
+- The weather section is multi-year (2021–2025) and ignores the year selector; it
+  responds only to the grower filter. Keep the rainfall trend inside this section
+  rather than duplicating a monthly-rainfall figure in exploratory.
+- Use the field-EDA GDD convention (mean method, base 10 °C, Apr–Sep) in every
+  weather panel so the numbers reconcile with `gdd_seasonal_mean`; keep the base
+  and season months in the shared lib and echo them into `farm_kpi_metrics.json`
+  under `weather_context`.
+- Label anomalies as deviations from the **five-year** monthly record, not a
+  30-year climate norm, and label the weather-to-NDVI outcome panel as exploratory
+  (six fields, 30 field-years), not a yield model.
 - The field-ranking metric is a dropdown input (`RANKING_METRICS` in the shared
   lib); keep the default seasonal rainfall and keep the metric list in one place.
 

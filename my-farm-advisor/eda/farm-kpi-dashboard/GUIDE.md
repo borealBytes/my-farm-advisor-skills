@@ -62,19 +62,37 @@ These display scores are context, not targets.
 
 ### Exploratory panels
 
-Five panels are added on top of the catalogue above:
+Four panels are added on top of the catalogue above:
 
 | Panel | Figure type | Reads | What it shows |
 | --- | --- | --- | --- |
 | Soil pH distribution | Histogram + point rug | `ssurgo_summary.csv` | Topsoil pH across the soil fields; the 6.5–7.0 ideal band is shaded and the mean marked. |
 | NDVI distribution by field | Box + points | `seasonal_series.csv` | Per-scene NDVI for each field with scenes; the app narrows this to the selected year. |
-| Monthly rainfall trend | Lines per year | daily weather | Monthly total precipitation 2021–2025, averaged over the selected fields; multi-year by design. |
 | Environmental correlations | Heatmap | field EDA + soil + phenology | Pearson r among seasonal/annual rain, GDD, rotation, OM, pH, CEC, AWS, clay, sand, and NDVI; the title reports `n`. |
 | Field ranking | Horizontal bar | field EDA / soil / phenology | Fields ranked by seasonal rainfall (default), acreage, mean NDVI, or soil health; largest at top. |
 
 The pH and correlation panels cover only the fields with soil/NDVI data (six
-fields here), so they are exploratory, not statistical. The rainfall-trend and
-rainfall-ranking panels cover all fields with weather.
+fields here), so they are exploratory, not statistical. The rainfall-ranking panel
+covers all fields with weather.
+
+### Weather panels
+
+Five multi-year panels (2021–2025) form the weather analysis section. They ignore
+the year selector and average or filter over the selected growers:
+
+| Panel | Figure type | Reads | What it shows |
+| --- | --- | --- | --- |
+| Weather — rainfall trends | Lines per year + record mean | daily weather | Monthly rainfall by year, Apr–Sep growing season shaded, and the five-year monthly mean. Covers all fields with weather. |
+| Weather — climate anomalies | Two heatmaps | daily weather | Year × month precipitation (mm) and temperature (°C) anomalies against the 2021–2025 monthly record, with z-scores in hover. |
+| Weather — temperature & growing degree days | Band + line; cumulative curves | daily weather | Monthly mean temperature with the min–max range, and cumulative GDD (mean method, base 10 °C) by year over Apr–Sep with the season mean marked. |
+| Weather — seasonal variability | Box + all points | daily weather | Seasonal rainfall and GDD for every field-year (30 fields × 5 years), grouped by year, so within- and across-year spread is visible. |
+| Weather — conditions vs crop outcome | Scatter + linear fit | daily weather + `seasonal_series.csv` | Mean NDVI against seasonal rainfall and GDD for the matched field-years (six fields × five years, n = 30), with `r` reported. |
+
+Anomalies are relative to the five-year monthly record here, **not** a 30-year
+climate norm, and the outcome panel is an exploratory association, not a yield
+model. GDD uses the same convention as the field EDA (mean method, base 10 °C,
+Apr–Sep) so the panels reconcile with `gdd_seasonal_mean`; the season window and
+baseline years are echoed into `farm_kpi_metrics.json` under `weather_context`.
 
 ### Geospatial panels
 
@@ -120,12 +138,13 @@ selector**, and a **"Rank fields by" dropdown** (seasonal rainfall, acreage, mea
 NDVI, or soil health).
 
 Year scope: only the NDVI panels (the per-grower NDVI bar, the NDVI-by-field box,
+the NDVI-variability markers and vegetation stress component on the stress map,
 and the map's NDVI-coverage legend) change with the year selector. Field count,
 acreage, and rainfall are single-epoch field metrics, and the soil summaries have
-no year, so those cards and panels stay constant across years. The monthly
-rainfall trend is multi-year by design and ignores the year selector. Selecting
-`ne-grower` alone leaves the NDVI and soil panels empty (rendered with "—"),
-because that grower has no scenes or soil.
+no year, so those cards and panels stay constant across years. The weather
+analysis panels and the monthly rainfall trend are multi-year by design and ignore
+the year selector. Selecting `ne-grower` alone leaves the NDVI and soil panels
+empty (rendered with "—"), because that grower has no scenes or soil.
 
 ## Determinism
 

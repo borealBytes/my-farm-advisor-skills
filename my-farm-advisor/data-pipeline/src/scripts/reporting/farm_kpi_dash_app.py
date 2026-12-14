@@ -7,8 +7,10 @@ score, and sustainability indicators) from the same EDA outputs, but as a runnin
 Dash server with grower, year, and ranking-metric callbacks that recompute the KPI
 cards and every figure. Besides the headline KPIs and per-grower panels it
 includes exploratory panels: soil pH distribution, NDVI distribution by field,
-monthly rainfall trend, environmental correlations, and a field ranking, plus two
-geospatial maps (soil health/texture, and NDVI variability/environmental stress).
+environmental correlations, and a field ranking, a multi-year weather analysis
+section (rainfall trends, climate anomalies, temperature/GDD, seasonal variability,
+and a weather-to-NDVI outcome panel), plus two geospatial maps (soil health/texture,
+and NDVI variability/environmental stress).
 
 This is an opt-in, local/dev-only app: it binds 127.0.0.1 by default, has no
 authentication, and is meant to be run on the machine that holds the runtime data
@@ -21,8 +23,8 @@ Year scope: only the NDVI panels (the per-grower NDVI bar, the NDVI-by-field box
 the NDVI-variability markers on the stress map, the vegetation component of the
 stress score, and the map's NDVI-coverage legend) change with the year selector,
 because phenology is the only per-year product. Field count, acreage, and rainfall
-are single-epoch field metrics, and soil has no year. The monthly rainfall trend is
-multi-year by design, so it too ignores the year selector.
+are single-epoch field metrics, and soil has no year. The weather analysis and the
+monthly rainfall trend are multi-year by design, so they ignore the year selector.
 
 Inputs (read from the canonical runtime tree, never downloaded here):
 
@@ -73,7 +75,6 @@ from farm_kpi import (  # noqa: E402
     _fig_ndvi,
     _fig_ndvi_by_field,
     _fig_rainfall,
-    _fig_rainfall_trend,
     _fig_soil_health_by_field,
     _fig_soil_map,
     _fig_soil_ph_distribution,
@@ -82,6 +83,11 @@ from farm_kpi import (  # noqa: E402
     _fig_sustainability_rotation,
     _fig_sustainability_soil,
     _fig_water_heat,
+    _fig_weather_anomalies,
+    _fig_weather_outcome,
+    _fig_weather_rainfall,
+    _fig_weather_temp_gdd,
+    _fig_weather_variability,
     _fmt,
     _load_boundaries,
     _load_fields,
@@ -89,6 +95,8 @@ from farm_kpi import (  # noqa: E402
     _load_soil,
     _load_weather,
     compute_kpis,
+    weather_outcome_table,
+    weather_seasonal_table,
 )
 
 GRAPH_CONFIG = {"displaylogo": False, "responsive": True}
@@ -122,14 +130,30 @@ PANELS = [
     ("g-ndvi-fields", "NDVI distribution by field",
      "Per-scene NDVI for each selected field with scenes, for the selected year. Only "
      "fields with downloaded scenes are covered.", False),
-    ("g-rain-trend", "Monthly rainfall trend",
-     "Monthly total precipitation by year, averaged over the selected fields. A multi-year "
-     "trend; the year selector does not collapse it.", False),
     ("g-corr", "Environmental correlations",
      "Pearson correlation among field environmental variables for the current selection. "
      "Small sample — read as exploratory.", False),
     ("g-rank", "Field ranking",
      "Fields ranked by the chosen metric (largest at top).", False),
+    ("g-weather-rain", "Weather — rainfall trends",
+     "Monthly rainfall by year, averaged over the selected fields; the shaded band is the "
+     "Apr–Sep growing season and the dashed line is the five-year monthly mean. A multi-year "
+     "trend that ignores the year selector.", False),
+    ("g-weather-anomaly", "Weather — climate anomalies",
+     "Year × month precipitation and temperature anomalies against the 2021–2025 monthly "
+     "record for the selected fields. A short-baseline deviation, not a 30-year climate norm.",
+     False),
+    ("g-weather-gdd", "Weather — temperature & growing degree days",
+     "Left: monthly mean temperature with the min–max range. Right: cumulative GDD "
+     "(mean method, base 10 °C) by year over the Apr–Sep growing season. GDD accumulation "
+     "tracks crop development pace.", False),
+    ("g-weather-var", "Weather — seasonal variability",
+     "Seasonal (Apr–Sep) rainfall and GDD for every selected field-year, grouped by year; "
+     "spread within and across years is production risk.", False),
+    ("g-weather-outcome", "Weather — conditions vs crop outcome",
+     "Mean NDVI against seasonal rainfall and GDD for the matched field-years (six fields × "
+     "five years, n = 30) with a linear fit. Exploratory, not a yield model; ignores the "
+     "year selector.", False),
     ("g-map", "Field map — data coverage",
      "Field centroids colored by grower; hover shows which layers are available. "
      "Schematic, not a tiled basemap.", True),
@@ -172,6 +196,7 @@ def selection_frames(growers: list[str], year) -> dict:
     kpis = compute_kpis(fields_f, soil_f, pheno_f, series_f)
     return {
         "fields": fields_f, "soil": soil_f, "pheno": pheno_f, "series": series_f,
+        "series_all": _filter_growers(SERIES, "grower", growers),
         "weather": weather_f, "growers": list(growers), "kpis": kpis,
         "boundaries": BOUNDARIES,
     }
@@ -203,8 +228,17 @@ def build_figure(graph_id: str, sel: dict, rank_metric: str = "rainfall_seasonal
         return _fig_soil_ph_distribution(kpis)
     if graph_id == "g-ndvi-fields":
         return _fig_ndvi_by_field(sel["series"])
-    if graph_id == "g-rain-trend":
-        return _fig_rainfall_trend(sel["weather"])
+    if graph_id == "g-weather-rain":
+        return _fig_weather_rainfall(sel["weather"])
+    if graph_id == "g-weather-anomaly":
+        return _fig_weather_anomalies(sel["weather"])
+    if graph_id == "g-weather-gdd":
+        return _fig_weather_temp_gdd(sel["weather"])
+    if graph_id == "g-weather-var":
+        return _fig_weather_variability(weather_seasonal_table(sel["weather"]))
+    if graph_id == "g-weather-outcome":
+        seasonal = weather_seasonal_table(sel["weather"])
+        return _fig_weather_outcome(weather_outcome_table(sel["series_all"], seasonal))
     if graph_id == "g-corr":
         return _fig_env_correlation(sel["fields"], sel["soil"], sel["pheno"], sel["series"])
     if graph_id == "g-rank":

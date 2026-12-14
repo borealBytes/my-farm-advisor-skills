@@ -54,8 +54,10 @@ subskill.
 
 The farm KPI dashboard — one interactive Plotly roll-up of total field count,
 total acreage, average NDVI, average rainfall, a soil health score,
-sustainability indicators, and exploratory panels (pH distribution, NDVI by
-field, rainfall trend, correlations, and a field ranking) plus two geospatial maps
+sustainability indicators, exploratory panels (pH distribution, NDVI by
+field, correlations, and a field ranking), a weather analysis section (rainfall
+trends, climate anomalies, temperature/GDD, seasonal variability, and a
+weather-to-NDVI outcome panel), and two geospatial maps
 (soil health/texture; NDVI variability/environmental stress) — renders from the same
 archive with `scripts/reporting/generate_farm_kpi_dashboard.py`; see the
 [farm-kpi-dashboard](../eda/farm-kpi-dashboard/SKILL.md) subskill.

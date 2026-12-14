@@ -76,6 +76,21 @@ The pH and correlation panels cover only the fields with soil/NDVI data (six
 fields here), so they are exploratory, not statistical. The rainfall-trend and
 rainfall-ranking panels cover all fields with weather.
 
+### Geospatial panels
+
+Two schematic maps (real field polygons, no basemap tiles) round out the page:
+
+| Panel | Figure type | Reads | What it shows |
+| --- | --- | --- | --- |
+| Geospatial — soil health & texture | Polygon choropleth (`Choropleth` + `Scattergeo`) | `field_boundary.geojson` + `ssurgo_summary.csv` | Field polygons filled by soil health score; hover shows dominant soil, drainage class, texture (derived from clay/sand), clay/sand, OM, pH. Filled fields are the six with soil; the rest are outlined. |
+| Geospatial — vegetation & environmental stress | Polygon choropleth + centroid markers | boundaries + field EDA + soil + phenology | Field polygons filled by a documented environmental-stress score (water, heat, erosion, vegetation); NDVI-variability markers (mean, std, range) sit on the fields with scenes. |
+
+The environmental-stress score is a heuristic over the components available for
+each field: water (seasonal rain vs 600/420 mm), heat (GDD vs 1600/2200), erosion
+(`erosion_risk`), and vegetation (mean NDVI vs 0.5/0.2), averaged with `skipna`, so
+fields without soil/NDVI use fewer components. It is relative and exploratory; the
+scales are echoed into `farm_kpi_metrics.json` under `stress_scales`.
+
 ## Flags
 
 | Flag | Default | Meaning |

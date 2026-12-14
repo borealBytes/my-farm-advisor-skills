@@ -7,7 +7,8 @@ score, and sustainability indicators) from the same EDA outputs, but as a runnin
 Dash server with grower, year, and ranking-metric callbacks that recompute the KPI
 cards and every figure. Besides the headline KPIs and per-grower panels it
 includes exploratory panels: soil pH distribution, NDVI distribution by field,
-monthly rainfall trend, environmental correlations, and a field ranking.
+monthly rainfall trend, environmental correlations, and a field ranking, plus two
+geospatial maps (soil health/texture, and NDVI variability/environmental stress).
 
 This is an opt-in, local/dev-only app: it binds 127.0.0.1 by default, has no
 authentication, and is meant to be run on the machine that holds the runtime data
@@ -17,9 +18,10 @@ The KPI math and figure builders are shared with the static generator through
 scripts/lib/farm_kpi.py, so both surfaces show identical numbers.
 
 Year scope: only the NDVI panels (the per-grower NDVI bar, the NDVI-by-field box,
-and the map's NDVI-coverage legend) change with the year selector, because
-phenology is the only per-year product. Field count, acreage, and rainfall are
-single-epoch field metrics, and soil has no year. The monthly rainfall trend is
+the NDVI-variability markers on the stress map, the vegetation component of the
+stress score, and the map's NDVI-coverage legend) change with the year selector,
+because phenology is the only per-year product. Field count, acreage, and rainfall
+are single-epoch field metrics, and soil has no year. The monthly rainfall trend is
 multi-year by design, so it too ignores the year selector.
 
 Inputs (read from the canonical runtime tree, never downloaded here):
@@ -29,6 +31,7 @@ ${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/ndvi-phenology-eda/output/<run-name
   field_phenology_metrics.csv, seasonal_series.csv
 ${DATA_PIPELINE_DATA_ROOT}/data-pipeline/growers/<grower>/farms/<farm>/fields/<field>/soil/ssurgo_summary.csv
 ${DATA_PIPELINE_DATA_ROOT}/data-pipeline/growers/<grower>/farms/<farm>/fields/<field>/weather/daily_weather.csv
+${DATA_PIPELINE_DATA_ROOT}/data-pipeline/growers/<grower>/farms/<farm>/fields/<field>/boundary/field_boundary.geojson
 
 Usage:
   export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
@@ -72,12 +75,15 @@ from farm_kpi import (  # noqa: E402
     _fig_rainfall,
     _fig_rainfall_trend,
     _fig_soil_health_by_field,
+    _fig_soil_map,
     _fig_soil_ph_distribution,
     _fig_soil_radar,
+    _fig_stress_map,
     _fig_sustainability_rotation,
     _fig_sustainability_soil,
     _fig_water_heat,
     _fmt,
+    _load_boundaries,
     _load_fields,
     _load_phenology,
     _load_soil,
@@ -127,6 +133,14 @@ PANELS = [
     ("g-map", "Field map — data coverage",
      "Field centroids colored by grower; hover shows which layers are available. "
      "Schematic, not a tiled basemap.", True),
+    ("g-soil-map", "Geospatial — soil health & texture",
+     "Field polygons filled by soil health score, with dominant soil, drainage class, "
+     "and texture (clay/sand) in hover. Filled fields are the six with SSURGO soil; the "
+     "rest are outlined. Schematic map, no basemap tiles.", True),
+    ("g-stress-map", "Geospatial — vegetation & environmental stress",
+     "Field polygons filled by a documented environmental-stress score (water, heat, "
+     "erosion, vegetation), with NDVI-variability markers for the fields with scenes. "
+     "Stress is relative and exploratory; schematic map, no basemap tiles.", True),
 ]
 GRAPH_IDS = [p[0] for p in PANELS]
 
@@ -159,6 +173,7 @@ def selection_frames(growers: list[str], year) -> dict:
     return {
         "fields": fields_f, "soil": soil_f, "pheno": pheno_f, "series": series_f,
         "weather": weather_f, "growers": list(growers), "kpis": kpis,
+        "boundaries": BOUNDARIES,
     }
 
 
@@ -196,6 +211,10 @@ def build_figure(graph_id: str, sel: dict, rank_metric: str = "rainfall_seasonal
         return _fig_field_ranking(sel["fields"], kpis["soil_scored"], sel["series"], rank_metric)
     if graph_id == "g-map":
         return _fig_map(fields_f, growers, kpis["soil_fields"], kpis["ndvi_fields"])
+    if graph_id == "g-soil-map":
+        return _fig_soil_map(fields_f, sel["soil"], sel["boundaries"])
+    if graph_id == "g-stress-map":
+        return _fig_stress_map(fields_f, sel["soil"], sel["series"], sel["boundaries"])
     raise KeyError(graph_id)
 
 
@@ -234,6 +253,7 @@ PHENO, SERIES = _load_phenology(
     DATA_ROOT / "eda" / "ndvi-phenology-eda" / "output" / "assignment-3"
 )
 WEATHER = _load_weather()
+BOUNDARIES = _load_boundaries()
 
 GROWERS = sorted(str(g) for g in FIELDS["grower_slug"].dropna().unique())
 _years: set[int] = set()

@@ -22,6 +22,7 @@ ${DATA_PIPELINE_DATA_ROOT}/data-pipeline/growers/<grower>/farms/<farm>/fields/<f
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
 
 import numpy as np
@@ -65,6 +66,7 @@ CAVEATS = [
     "Sustainability scores use reference scales (Shannon ln(5), 5% organic matter) for display; they are context, not targets.",
     "ne-grower has boundaries and weather but no downloaded NDVI or soil, so its NDVI and soil KPIs are reported as missing.",
     "The soil pH distribution and environmental correlation panels cover only the fields with soil and NDVI data here (six fields), so they are exploratory, not statistical.",
+    "The geospatial maps are schematic (no basemap tiles): soil-health and texture fills cover the six fields with SSURGO soil, NDVI-variability markers the six fields with scenes, and the environmental-stress score is a documented heuristic over the available components, so it is relative and exploratory.",
 ]
 
 # Exploratory-panel helpers (shared by the static page and the Dash app).
@@ -92,6 +94,27 @@ RANKING_METRICS = [
     ("ndvi", "Mean NDVI"),
     ("soil_health", "Soil health"),
 ]
+
+# Geospatial / environmental-stress reference scales (documented heuristics).
+# A field scores 0 stress at/below the "good" bound and 100 at/above the "bad" bound.
+WATER_WET_MM = 600.0        # seasonal rain at/above this = no water stress
+WATER_DRY_MM = 420.0        # seasonal rain at/below this = full water stress
+HEAT_LOW_GDD = 1600.0       # seasonal GDD at/below this = no heat stress
+HEAT_HIGH_GDD = 2200.0      # seasonal GDD at/above this = full heat stress
+EROSION_STRESS = {"low": 0.0, "moderate": 40.0, "high": 70.0}
+VEG_LOW_NDVI = 0.2          # mean NDVI at/below this = full vegetation stress
+VEG_HIGH_NDVI = 0.5         # mean NDVI at/above this = no vegetation stress
+STRESS_SCALES = {
+    "water_wet_mm": WATER_WET_MM,
+    "water_dry_mm": WATER_DRY_MM,
+    "heat_low_gdd": HEAT_LOW_GDD,
+    "heat_high_gdd": HEAT_HIGH_GDD,
+    "erosion_stress": EROSION_STRESS,
+    "veg_low_ndvi": VEG_LOW_NDVI,
+    "veg_high_ndvi": VEG_HIGH_NDVI,
+}
+SOIL_MAP_SCALE = "YlGn"       # low soil health -> pale, high -> green
+STRESS_MAP_SCALE = "RdYlGn_r"  # low stress -> green, high -> red
 
 
 # --------------------------------------------------------------------------- #
@@ -215,6 +238,35 @@ def _load_weather() -> pd.DataFrame:
         frame["_path"] = str(path)
         frames.append(frame)
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+
+
+def _load_boundaries() -> dict[str, dict]:
+    """Real field polygons keyed by field_id (GeoJSON, from the CSB boundary step)."""
+    out: dict[str, dict] = {}
+    pattern = "*/farms/*/fields/*/boundary/field_boundary.geojson"
+    for path in sorted(GROWERS_ROOT.glob(pattern)):
+        parts = path.parts
+        try:
+            i = parts.index("growers")
+            grower = parts[i + 1]
+            j = parts.index("fields")
+            field_id = parts[j + 1]
+        except (ValueError, IndexError):
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        for feat in data.get("features", []) or []:
+            props = feat.get("properties") or {}
+            fid = str(props.get("field_id") or field_id)
+            out[fid] = {
+                "geometry": feat.get("geometry"),
+                "grower": grower,
+                "path": str(path),
+                "properties": props,
+            }
+    return out
 
 
 # --------------------------------------------------------------------------- #
@@ -779,3 +831,315 @@ def _fig_field_ranking(fields: pd.DataFrame, soil_scored: pd.DataFrame,
                       xaxis_title=title, yaxis_title="Field",
                       margin=dict(l=70, r=30, t=30, b=50))
     return fig
+
+
+# --------------------------------------------------------------------------- #
+# geospatial panels (shared by the static page and the Dash app)
+# --------------------------------------------------------------------------- #
+
+
+def _polygon_rings(geometry: dict | None) -> list[list]:
+    """Return every ring of a GeoJSON Polygon/MultiPolygon (outer + holes)."""
+    if not geometry:
+        return []
+    gtype = geometry.get("type")
+    coords = geometry.get("coordinates") or []
+    if gtype == "Polygon":
+        return list(coords)
+    if gtype == "MultiPolygon":
+        rings: list[list] = []
+        for poly in coords:
+            rings.extend(poly)
+        return rings
+    return []
+
+
+def _feature_collection(boundaries: dict[str, dict], field_ids) -> dict:
+    """GeoJSON FeatureCollection (id=field_id) for the requested fields."""
+    features = []
+    for fid in field_ids:
+        fid = str(fid)
+        boundary = boundaries.get(fid)
+        if not boundary or not boundary.get("geometry"):
+            continue
+        features.append({
+            "type": "Feature",
+            "id": fid,
+            "properties": {"field_id": fid},
+            "geometry": boundary["geometry"],
+        })
+    return {"type": "FeatureCollection", "features": features}
+
+
+def _boundary_line_trace(boundaries: dict[str, dict], field_ids) -> go.Scattergeo:
+    """Crisp outlines for every field polygon (holes drawn as separate rings)."""
+    lons: list = []
+    lats: list = []
+    for fid in field_ids:
+        boundary = boundaries.get(str(fid))
+        if not boundary:
+            continue
+        for ring in _polygon_rings(boundary.get("geometry")):
+            lons.extend([pt[0] for pt in ring] + [None])
+            lats.extend([pt[1] for pt in ring] + [None])
+    return go.Scattergeo(
+        lon=lons, lat=lats, mode="lines", showlegend=False, hoverinfo="skip",
+        line=dict(color="#6f7d72", width=0.8),
+    )
+
+
+def _centroid_labels(fields: pd.DataFrame, boundaries: dict[str, dict],
+                     color: str = "#243026", size: int = 5,
+                     text: bool = True) -> go.Scattergeo:
+    """Small centroid dots (and field-id labels) for every mapped field."""
+    ids = [str(f) for f in fields["field_id"]]
+    mask = [f in boundaries for f in ids]
+    sub = fields[mask]
+    label = text and len(sub) <= 14
+    return go.Scattergeo(
+        lon=sub["centroid_lon"], lat=sub["centroid_lat"],
+        mode="markers+text" if label else "markers",
+        text=[str(f) for f in sub["field_id"]], textposition="top center",
+        textfont=dict(size=9, color="#2b3a2f"), hoverinfo="skip", showlegend=False,
+        marker=dict(size=size, color=color, line=dict(width=0.4, color="white")),
+    )
+
+
+def _style_geo(fig: go.Figure, height: int = 560) -> go.Figure:
+    """Schematic US map: land outline only, no basemap tiles, fit to the fields."""
+    fig.update_geos(
+        scope="usa", fitbounds="locations",
+        showland=True, landcolor="#eef2ee",
+        showcountries=True, countrycolor="#cccccc",
+        showsubunits=True, subunitcolor="#dddddd",
+        showlakes=True, lakecolor="#dce9f2",
+    )
+    fig.update_layout(
+        height=height, template="plotly_white",
+        margin=dict(l=10, r=110, t=30, b=10),
+        legend=dict(orientation="h", y=1.02, x=0),
+    )
+    return fig
+
+
+def texture_class(clay: float | None, sand: float | None) -> str | None:
+    """Simplified USDA texture class from clay and sand percentages (heuristic)."""
+    clay = _num(clay)
+    sand = _num(sand)
+    if clay is None or sand is None:
+        return None
+    silt = max(0.0, 100.0 - clay - sand)
+    if clay >= 40:
+        if silt >= 40:
+            return "Silty clay"
+        return "Clay" if sand <= 45 else "Sandy clay"
+    if clay >= 27:
+        if sand <= 20:
+            return "Silty clay loam"
+        return "Clay loam" if sand <= 45 else "Sandy clay loam"
+    if clay >= 20:
+        if sand >= 45:
+            return "Sandy clay loam"
+        return "Silt loam" if silt >= 50 else "Loam"
+    if silt >= 80:
+        return "Silt"
+    if sand >= 85:
+        return "Sand"
+    if sand >= 43:
+        return "Sandy loam"
+    return "Silt loam" if silt >= 50 else "Loam"
+
+
+def ndvi_variability_table(series: pd.DataFrame) -> pd.DataFrame:
+    """Per-field NDVI variability (mean, std, range) from the scene series."""
+    if series is None or series.empty or "ndvi" not in series.columns:
+        return pd.DataFrame()
+    frame = series.copy()
+    frame["field_id"] = frame["field_id"].astype(str)
+    table = (
+        frame.groupby("field_id")
+        .agg(mean=("ndvi", "mean"), std=("ndvi", "std"), vmin=("ndvi", "min"),
+             vmax=("ndvi", "max"), count=("ndvi", "count"),
+             grower=("grower", "first"))
+        .reset_index()
+    )
+    return table
+
+
+def environmental_stress_table(fields: pd.DataFrame, soil: pd.DataFrame,
+                               series: pd.DataFrame) -> pd.DataFrame:
+    """Per-field environmental-stress score (0-100) from available components."""
+    if fields is None or fields.empty:
+        return pd.DataFrame()
+    t = fields[["field_id", "grower_slug", "seasonal_precip_mean_mm",
+                "gdd_seasonal_mean"]].copy()
+    t["field_id"] = t["field_id"].astype(str)
+
+    precip = pd.to_numeric(t["seasonal_precip_mean_mm"], errors="coerce")
+    t["water_stress"] = (((WATER_WET_MM - precip) / (WATER_WET_MM - WATER_DRY_MM))
+                         .clip(0, 1) * 100.0)
+    gdd = pd.to_numeric(t["gdd_seasonal_mean"], errors="coerce")
+    t["heat_stress"] = (((gdd - HEAT_LOW_GDD) / (HEAT_HIGH_GDD - HEAT_LOW_GDD))
+                        .clip(0, 1) * 100.0)
+    t["erosion_stress"] = np.nan
+    t["mean_ndvi"] = np.nan
+    t["ndvi_std"] = np.nan
+    t["veg_stress"] = np.nan
+
+    if soil is not None and not soil.empty and "erosion_risk" in soil.columns:
+        er = soil[["field_id", "erosion_risk"]].copy()
+        er["field_id"] = er["field_id"].astype(str)
+        er["_erosion"] = er["erosion_risk"].astype(str).str.strip().str.lower().map(EROSION_STRESS)
+        t = t.merge(er[["field_id", "_erosion"]], on="field_id", how="left")
+        t["erosion_stress"] = t["_erosion"]
+        t = t.drop(columns=["_erosion"])
+
+    variability = ndvi_variability_table(series)
+    if not variability.empty:
+        v = variability[["field_id", "mean", "std"]].rename(
+            columns={"mean": "_mean", "std": "_std"})
+        t = t.merge(v, on="field_id", how="left")
+        t["mean_ndvi"] = t["_mean"]
+        t["ndvi_std"] = t["_std"]
+        t["veg_stress"] = (((VEG_HIGH_NDVI - t["mean_ndvi"]) /
+                            (VEG_HIGH_NDVI - VEG_LOW_NDVI)).clip(0, 1) * 100.0)
+        t = t.drop(columns=["_mean", "_std"])
+
+    components = ["water_stress", "heat_stress", "erosion_stress", "veg_stress"]
+    t["stress"] = t[components].mean(axis=1, skipna=True).round(1)
+    return t
+
+
+def _fig_soil_map(fields: pd.DataFrame, soil: pd.DataFrame,
+                  boundaries: dict[str, dict]) -> go.Figure:
+    """Field polygons filled by soil-health score, with texture/drainage in hover."""
+    fig = go.Figure()
+    if fields is None or fields.empty:
+        return _style_geo(fig)
+    fields = fields.copy()
+    fields["field_id"] = fields["field_id"].astype(str)
+    ids = [f for f in fields["field_id"] if f in boundaries]
+    fig.add_trace(_boundary_line_trace(boundaries, ids))
+
+    if soil is not None and not soil.empty:
+        rows = []
+        for _, row in soil.iterrows():
+            fid = str(row.get("field_id"))
+            if fid not in boundaries:
+                continue
+            scored = soil_health_score(row)
+            clay = _num(row.get("avg_clay_pct"))
+            sand = _num(row.get("avg_sand_pct"))
+            rows.append({
+                "field_id": fid,
+                "grower": row.get("grower_slug"),
+                "score": scored.get("score"),
+                "dominant_soil": scored.get("dominant_soil"),
+                "drainage_class": scored.get("drainage_class"),
+                "texture": texture_class(clay, sand),
+                "clay": clay, "sand": sand,
+                "om": scored.get("avg_om_pct"), "ph": scored.get("avg_ph"),
+            })
+        t = pd.DataFrame(rows)
+        if not t.empty and t["score"].notna().any():
+            fc = _feature_collection(boundaries, t["field_id"].tolist())
+            customdata = [[
+                r["grower"] or "—", r["dominant_soil"] or "—", r["drainage_class"] or "—",
+                r["texture"] or "—",
+                "—" if r["clay"] is None else f"{r['clay']:.0f}",
+                "—" if r["sand"] is None else f"{r['sand']:.0f}",
+                "—" if r["om"] is None else f"{r['om']:.1f}",
+                "—" if r["ph"] is None else f"{r['ph']:.2f}",
+            ] for _, r in t.iterrows()]
+            fig.add_trace(go.Choropleth(
+                geojson=fc, locations=t["field_id"], z=t["score"],
+                colorscale=SOIL_MAP_SCALE, zmin=0, zmax=100,
+                marker_line_color="#3f5145", marker_line_width=0.6,
+                colorbar=dict(title="Soil health", len=0.6, y=0.2, yanchor="bottom",
+                              ticksuffix="/100"),
+                customdata=customdata,
+                hovertemplate=(
+                    "<b>%{location}</b><br>%{customdata[0]}<br>"
+                    "soil health %{z:.0f}/100<br>"
+                    "%{customdata[1]} · %{customdata[2]}<br>"
+                    "texture %{customdata[3]} (clay %{customdata[4]}%, sand %{customdata[5]}%)<br>"
+                    "OM %{customdata[6]}% · pH %{customdata[7]}<extra></extra>"),
+            ))
+
+    fig.add_trace(_centroid_labels(fields, boundaries, size=5, text=True))
+    return _style_geo(fig)
+
+
+def _fig_stress_map(fields: pd.DataFrame, soil: pd.DataFrame, series: pd.DataFrame,
+                    boundaries: dict[str, dict]) -> go.Figure:
+    """Field polygons filled by environmental stress, with NDVI variability markers."""
+    fig = go.Figure()
+    if fields is None or fields.empty:
+        return _style_geo(fig)
+    fields = fields.copy()
+    fields["field_id"] = fields["field_id"].astype(str)
+    ids = [f for f in fields["field_id"] if f in boundaries]
+    fig.add_trace(_boundary_line_trace(boundaries, ids))
+
+    stress = environmental_stress_table(fields, soil, series)
+    if stress is not None and not stress.empty:
+        stress = stress[stress["field_id"].isin(boundaries)].copy()
+        stress = stress.dropna(subset=["stress"])
+        if not stress.empty:
+            fc = _feature_collection(boundaries, stress["field_id"].tolist())
+            customdata = []
+            for _, r in stress.iterrows():
+                customdata.append([
+                    r.get("grower_slug") or "—",
+                    _fmt(_num(r.get("water_stress")), 0),
+                    _fmt(_num(r.get("heat_stress")), 0),
+                    _fmt(_num(r.get("erosion_stress")), 0),
+                    _fmt(_num(r.get("veg_stress")), 0),
+                    _fmt(_num(r.get("mean_ndvi")), 3),
+                    _fmt(_num(r.get("seasonal_precip_mean_mm")), 0),
+                    _fmt(_num(r.get("gdd_seasonal_mean")), 0),
+                ])
+            fig.add_trace(go.Choropleth(
+                geojson=fc, locations=stress["field_id"], z=stress["stress"],
+                colorscale=STRESS_MAP_SCALE, zmin=0, zmax=100,
+                marker_line_color="#5a5148", marker_line_width=0.6,
+                colorbar=dict(title="Stress", len=0.42, y=0.56, yanchor="bottom",
+                              ticksuffix="/100"),
+                customdata=customdata,
+                hovertemplate=(
+                    "<b>%{location}</b><br>%{customdata[0]}<br>"
+                    "environmental stress %{z:.0f}/100<br>"
+                    "water %{customdata[1]} · heat %{customdata[2]} · "
+                    "erosion %{customdata[3]} · veg %{customdata[4]}<br>"
+                    "mean NDVI %{customdata[5]} · rain %{customdata[6]} mm · "
+                    "GDD %{customdata[7]}<extra></extra>"),
+            ))
+
+    variability = ndvi_variability_table(series)
+    if variability is not None and not variability.empty:
+        v = variability.merge(
+            fields[["field_id", "centroid_lon", "centroid_lat"]],
+            on="field_id", how="left").dropna(subset=["centroid_lon", "centroid_lat"])
+        if not v.empty:
+            std = pd.to_numeric(v["std"], errors="coerce").fillna(0.0)
+            lo, hi = float(std.min()), float(std.max())
+            span = (hi - lo) or 1.0
+            sizes = 12.0 + (std - lo) / span * 18.0
+            fig.add_trace(go.Scattergeo(
+                lon=v["centroid_lon"], lat=v["centroid_lat"], mode="markers",
+                name="NDVI variability",
+                marker=dict(size=sizes, color=std, colorscale="Purples",
+                            cmin=lo, cmax=hi, line=dict(width=1.0, color="#241b2e"),
+                            colorbar=dict(title="NDVI std", len=0.34, y=0.08,
+                                          yanchor="bottom")),
+                customdata=[[r["field_id"], r["mean"], r["std"], r["vmin"],
+                             r["vmax"], r["count"]] for _, r in v.iterrows()],
+                hovertemplate=(
+                    "<b>%{customdata[0]}</b> NDVI variability<br>"
+                    "std %{customdata[2]:.3f} · mean %{customdata[1]:.3f}<br>"
+                    "range %{customdata[3]:.2f}–%{customdata[4]:.2f} over "
+                    "%{customdata[5]} scenes<extra></extra>"),
+            ))
+
+    fig.add_trace(_centroid_labels(fields, boundaries, size=4, text=True))
+    return _style_geo(fig)

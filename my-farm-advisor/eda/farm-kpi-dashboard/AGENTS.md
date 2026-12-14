@@ -59,6 +59,19 @@ shared caveats with the page.
 - The field-ranking metric is a dropdown input (`RANKING_METRICS` in the shared
   lib); keep the default seasonal rainfall and keep the metric list in one place.
 
+## Geospatial map rule
+
+- Draw the real field polygons (`field_boundary.geojson`) as schematic maps with
+  `go.Choropleth` + `go.Scattergeo`; never add basemap tiles, tokens, or CDN
+  assets — the page must stay self-contained.
+- Fill only where data exists and label coverage: soil-health/texture fills cover
+  the six fields with soil; NDVI-variability markers cover the six with scenes;
+  the environmental-stress score covers all fields from the components each one
+  has. Keep the stress scales in the shared lib and echo them into
+  `farm_kpi_metrics.json` under `stress_scales`.
+- Keep the texture label heuristic (derived from clay/sand) clearly labelled as
+  display-only.
+
 ## Plotly rule
 
 - Keep the page self-contained: inline Plotly.js, no CDN, no Plotly Cloud or any
@@ -85,6 +98,7 @@ shared caveats with the page.
 
 - `python3 -m py_compile data-pipeline/src/scripts/reporting/generate_farm_kpi_dashboard.py`
 - `python3 -m py_compile data-pipeline/src/scripts/reporting/farm_kpi_dash_app.py`
+- `python3 -m py_compile data-pipeline/src/scripts/lib/farm_kpi.py`
 - A runtime run that produces the HTML page, `farm_kpi_metrics.json`, and `manifest.json`.
 - A repeat run compared by SHA-256 for determinism.
 - A Dash smoke check: start the app on `127.0.0.1`, confirm `GET /` returns 200, and exercise one callback.

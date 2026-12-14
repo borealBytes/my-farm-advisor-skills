@@ -40,6 +40,9 @@ use; no new downloads happen here:
   (USDA NRCS SSURGO, public domain).
 - **Weather** — `growers/<grower>/farms/<farm>/fields/<field>/weather/daily_weather.csv`
   (NASA POWER daily means, open, attribution required).
+- **Boundaries** — `growers/<grower>/farms/<farm>/fields/<field>/boundary/field_boundary.geojson`
+  (USDA NASS Crop Sequence Boundaries via the FIBOA GeoParquet mirror, public
+  domain); the geospatial maps draw these real field polygons.
 
 See [`../field-eda/PROVENANCE.md`](../field-eda/PROVENANCE.md),
 [`../ndvi-phenology-eda/PROVENANCE.md`](../ndvi-phenology-eda/PROVENANCE.md), and
@@ -61,6 +64,14 @@ for the full upstream records.
   environmental correlation, field ranking) are descriptive. The correlation
   panel runs on complete-case fields only — six fields here — so it is a
   screening aid, not a statistical test, and the page labels its sample size.
+- **Environmental stress** is a documented heuristic composite over the
+  components available for each field: water (seasonal rain vs 600/420 mm), heat
+  (GDD vs 1600/2200), erosion (`erosion_risk`), and vegetation (mean NDVI vs
+  0.5/0.2), averaged with `skipna`. It is relative and exploratory, not a
+  validated stress index; the scales are echoed into `farm_kpi_metrics.json`
+  under `stress_scales`.
+- **Texture class** is a simplified USDA classification derived from the SSURGO
+  `avg_clay_pct`/`avg_sand_pct`; it is a display label, not a lab result.
 
 ## Plotly
 
@@ -74,6 +85,9 @@ for the full upstream records.
   Plotly.js assets from the installed package — still no CDN.
 - **No external services**: neither the page nor the app calls Plotly Cloud,
   Chart Studio, or any chart-hosting service. Grower data stays private.
+- **Maps are schematic**: the two geospatial maps draw real field polygons on a
+  plain land outline (`go.Choropleth` + `go.Scattergeo`); they load no basemap
+  tiles, tokens, or CDN assets, so the page stays self-contained.
 
 ## Manifest input record
 
@@ -83,6 +97,7 @@ for the full upstream records.
 - `phenology` — the input CSV path and its SHA-256.
 - `soil` — the count and paths of the SSURGO summary files read.
 - `weather` — the count and paths of the daily-weather files read.
+- `boundaries` — the count and paths of the field-boundary GeoJSON files read.
 - `kpis` — the headline overall KPI values.
 - `caveats` — the shared story caveats.
 

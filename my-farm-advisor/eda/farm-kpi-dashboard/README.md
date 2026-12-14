@@ -69,6 +69,21 @@ fields here), so they are exploratory, not statistical; the rainfall-trend and
 rainfall-ranking panels cover all fields with weather. The live Dash app adds the
 field-ranking metric dropdown.
 
+### Geospatial maps
+
+Two schematic maps (real field polygons, no basemap tiles) sit alongside the
+panels:
+
+- **Soil health & texture** — field polygons filled by soil health score; hover
+  shows dominant soil, drainage class, texture (derived from clay/sand), clay,
+  sand, organic matter, and pH. Filled fields are the six with SSURGO soil; the
+  rest are outlined.
+- **Vegetation & environmental stress** — polygons filled by a documented,
+  relative environmental-stress score (water, heat, erosion, vegetation), with
+  NDVI-variability markers (mean, std, range) on the fields with scenes.
+
+The stress scales are echoed into `farm_kpi_metrics.json` under `stress_scales`.
+
 ## Inputs
 
 Read from `${DATA_PIPELINE_DATA_ROOT}/data-pipeline`, never downloaded here:
@@ -82,6 +97,8 @@ Read from `${DATA_PIPELINE_DATA_ROOT}/data-pipeline`, never downloaded here:
   SSURGO summary components behind the soil health score.
 - `growers/<grower>/farms/<farm>/fields/<field>/weather/daily_weather.csv` — the
   per-field NASA POWER daily weather behind the rainfall-trend panel.
+- `growers/<grower>/farms/<farm>/fields/<field>/boundary/field_boundary.geojson` —
+  the real field polygons behind the two geospatial maps.
 
 Run the static `field-eda` and `ndvi-phenology-eda` generators first so their
 CSVs exist.
@@ -119,7 +136,7 @@ directory, and the headline KPI values.
 
 The same KPIs are also available as a live local Plotly Dash app — one server
 with a grower multi-select, a year selector, and a field-ranking metric dropdown
-that recompute the KPI cards and all fifteen panels. It is additive and
+that recompute the KPI cards and all seventeen panels. It is additive and
 **local/dev only**: it binds `127.0.0.1`, has no authentication, and the static
 self-contained page stays the canonical deliverable.
 
@@ -132,7 +149,8 @@ export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
 ```
 
 - **Year scope**: only the NDVI panels (per-grower NDVI bar, NDVI-by-field box,
-  and the map's coverage legend) change with the year; field count, acreage, and
+  NDVI-variability markers and the vegetation component of the stress map, and
+  the map's coverage legend) change with the year; field count, acreage, and
   rainfall are single-epoch and soil has no year, so the app labels that. The
   monthly rainfall trend is multi-year by design.
 - **Missing coverage**: `ne-grower` has no NDVI or soil, so those cards/panels

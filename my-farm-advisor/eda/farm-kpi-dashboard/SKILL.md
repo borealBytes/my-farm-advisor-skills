@@ -44,7 +44,7 @@ Use this subskill when a request asks for:
 - a single dashboard with total field count, total acreage, average NDVI, average rainfall, soil health, and sustainability indicators;
 - per-grower KPI breakdowns and a soil health score across the fields with soil data;
 - a self-contained interactive HTML page that can be served privately, with no CDN, server, or report/PDF rebuild;
-- an opt-in local Plotly Dash app of the same KPIs with grower and year filters.
+- an opt-in local Plotly Dash app of the same KPIs with grower, year, and ranking-metric filters.
 
 Do not use it for: replacing the static PNG/PDF/CSV deliverables (read them, do
 not edit them); tiled basemap imagery (use
@@ -75,6 +75,12 @@ correlation heatmap**, and a **field ranking** (the app ranks by rainfall, NDVI,
 soil health, or acreage). The pH and correlation panels cover only the fields
 with soil/NDVI data (six fields here), so they are exploratory, not statistical;
 the rainfall-trend and rainfall-ranking panels cover all fields with weather.
+
+Two **geospatial** maps draw the real field polygons (no basemap tiles): one fills
+them by soil health with texture/drainage in hover, the other by a documented
+environmental-stress score with NDVI-variability markers. The soil fills cover the
+six fields with soil; the stress score covers all fields from the components each
+one has.
 
 ## Runtime Contract
 
@@ -120,9 +126,10 @@ exploration. It is additive and **local/dev only**: it binds `127.0.0.1`, has no
 authentication, and never replaces the static page (which stays canonical).
 
 - **Filters**: a grower multi-select, a year selector, and a field-ranking metric
-  dropdown drive the KPI cards and all fifteen `dcc.Graph` panels.
+  dropdown drive the KPI cards and all seventeen `dcc.Graph` panels.
 - **Year scope**: only the NDVI panels (per-grower NDVI bar, NDVI-by-field box,
-  and the map's NDVI-coverage legend) change with the year, because phenology is
+  NDVI-variability markers and the vegetation component of the stress map, and the
+  map's NDVI-coverage legend) change with the year, because phenology is
   the only per-year product. Field count, acreage, and rainfall are single-epoch
   field metrics and soil has no year — the app labels this. The monthly rainfall
   trend is multi-year by design and ignores the year selector.

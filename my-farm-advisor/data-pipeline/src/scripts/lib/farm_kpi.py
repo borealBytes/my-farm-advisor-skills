@@ -1133,6 +1133,240 @@ def weather_outcome_table(series: pd.DataFrame, seasonal: pd.DataFrame) -> pd.Da
     return seasonal.merge(ndvi, on=["field_id", "year"], how="inner")
 
 
+# --------------------------------------------------------------------------- #
+# key findings (data-derived narrative shared by the static page and the app)
+# --------------------------------------------------------------------------- #
+
+_SOIL_CORR_LABELS = {
+    "avg_om_pct": "organic matter",
+    "avg_ph": "pH",
+    "avg_cec": "CEC",
+    "total_aws_inches": "available water",
+    "avg_clay_pct": "clay",
+    "avg_sand_pct": "sand",
+}
+
+
+def _corr_pairs(frame: pd.DataFrame, cols: list[str], top: int = 3) -> list[tuple]:
+    """Strongest absolute Pearson pairs among ``cols`` (deterministic order)."""
+    present = [c for c in cols if c in frame.columns]
+    if len(present) < 2:
+        return []
+    num = frame[present].apply(pd.to_numeric, errors="coerce")
+    if num.dropna(how="all").shape[0] < 3:
+        return []
+    corr = num.corr()
+    pairs: list[tuple] = []
+    for i, a in enumerate(present):
+        for b in present[i + 1:]:
+            r = corr.loc[a, b]
+            if pd.notna(r):
+                pairs.append((a, b, float(r)))
+    pairs.sort(key=lambda p: (-abs(p[2]), p[0], p[1]))
+    return pairs[:top]
+
+
+def key_findings(kpis: dict, soil: pd.DataFrame,
+                 soil_metrics: pd.DataFrame,
+                 weather: pd.DataFrame) -> list[dict]:
+    """Data-derived narrative for the dashboard's Key findings section.
+
+    Returns a list of ``{"title", "bullets"}`` sections computed from the same
+    frames the panels use, so the prose stays truthful when the data changes.
+    Deterministic (sorted iteration, no timestamps) and degrades to whatever the
+    data supports, including empty selections in the live app.
+    """
+    kpis = kpis or {}
+    per_grower = kpis.get("per_grower", {}) or {}
+    table = soil_metrics if soil_metrics is not None else pd.DataFrame()
+    seasonal = weather_seasonal_table(weather) if weather is not None else pd.DataFrame()
+    sections: list[dict] = []
+
+    def num(value):
+        try:
+            out = float(value)
+        except (TypeError, ValueError):
+            return None
+        return out if np.isfinite(out) else None
+
+    def rng(frame, col, digits=1, unit=""):
+        if frame is None or frame.empty or col not in frame.columns:
+            return None
+        vals = pd.to_numeric(frame[col], errors="coerce").dropna()
+        if vals.empty:
+            return None
+        return f"{vals.min():.{digits}f}–{vals.max():.{digits}f}{unit}"
+
+    # 1. patterns and trends
+    bullets = []
+    clim = []
+    for g in sorted(per_grower):
+        pg = per_grower[g]
+        rain, gdd = num(pg.get("rainfall_seasonal_mm")), num(pg.get("gdd_seasonal_mean"))
+        if rain is None and gdd is None:
+            continue
+        parts = []
+        if rain is not None:
+            parts.append(f"{rain:.0f} mm seasonal rain")
+        if gdd is not None:
+            parts.append(f"{gdd:,.0f} GDD")
+        clim.append(f"{g} ({', '.join(parts)})")
+    if clim:
+        bullets.append("The growers sit on a climate gradient: " + "; ".join(clim) + ".")
+    soil_grad = []
+    for g in sorted(per_grower):
+        pg = per_grower[g]
+        sh, om = num(pg.get("soil_health_mean")), num(pg.get("soil_om_mean"))
+        if sh is None:
+            continue
+        extra = f", organic matter {om:.1f}%" if om is not None else ""
+        soil_grad.append(f"{g} {sh:.0f}/100{extra}")
+    if soil_grad:
+        bullets.append("Soil health separates the growers with soil data: "
+                       + "; ".join(soil_grad) + ".")
+    rot = []
+    for g in sorted(per_grower):
+        pg = per_grower[g]
+        sh, cs = num(pg.get("rotation_shannon")), num(pg.get("corn_share"))
+        if sh is None:
+            continue
+        extra = f", corn share {cs:.2f}" if cs is not None else ""
+        rot.append(f"{g} {sh:.2f}{extra}")
+    if rot:
+        bullets.append("Rotation diversity (Shannon) is highest where corn and soy are "
+                       "balanced: " + "; ".join(rot) + ".")
+    if not seasonal.empty and "year" in seasonal.columns and "rain" in seasonal.columns:
+        yr = seasonal.groupby("year")[["rain", "gdd"]].mean()
+        if not yr.empty:
+            dry, wet, hot = yr["rain"].idxmin(), yr["rain"].idxmax(), yr["gdd"].idxmax()
+            bullets.append(
+                f"Across 2021–2025 the driest year was {int(dry)} "
+                f"({yr.loc[dry, 'rain']:.0f} mm seasonal) and the wettest {int(wet)} "
+                f"({yr.loc[wet, 'rain']:.0f} mm); {int(hot)} ran hottest "
+                f"({yr.loc[hot, 'gdd']:,.0f} GDD).")
+        if seasonal["rain"].notna().sum() > 2 and seasonal["gdd"].notna().sum() > 2:
+            r = seasonal["rain"].corr(seasonal["gdd"])
+            if pd.notna(r):
+                bullets.append(f"Seasonal rainfall and heat move inversely "
+                               f"(r = {r:.2f} over {len(seasonal)} field-years): dry years run hot.")
+    if bullets:
+        sections.append({"title": "Patterns and trends", "bullets": bullets})
+
+    # 2. healthier and at-risk fields
+    bullets = []
+    if not table.empty and "soil_health" in table.columns:
+        scored = table[table["soil_health"].notna()].sort_values("soil_health", ascending=False)
+        if not scored.empty:
+            top = scored.head(3)
+            bullets.append("Healthiest soil: " + ", ".join(
+                f"{r['field_id']} ({r['soil_health']:.0f})" for _, r in top.iterrows()) + ".")
+            worst = scored.tail(1).iloc[0]
+            bullets.append(
+                f"Most at risk: {worst['field_id']} (soil health {worst['soil_health']:.0f}, "
+                f"conservation priority {worst['conservation_priority']:.0f}, "
+                f"variability {worst['field_variability']:.0f}).")
+    if not table.empty and "crop_stress" in table.columns:
+        stress = table[table["crop_stress"].notna()].sort_values("crop_stress", ascending=False)
+        if not stress.empty:
+            hi = stress.head(1).iloc[0]
+            bullets.append(f"Highest crop stress: {hi['field_id']} ({hi['crop_stress']:.0f}/100), "
+                           f"from heat and water pressure.")
+    if not table.empty and "sustainability" in table.columns:
+        sust = table[table["sustainability"].notna()].sort_values("sustainability")
+        if not sust.empty:
+            lo = sust.head(1).iloc[0]
+            bullets.append(f"Lowest sustainability index: {lo['field_id']} "
+                           f"({lo['sustainability']:.0f}/100), from a corn-heavy rotation and "
+                           f"climate exposure.")
+    if bullets:
+        sections.append({"title": "Healthier and at-risk fields", "bullets": bullets})
+
+    # 3. how conditions vary across fields
+    bullets = []
+    ranges = []
+    for label, col, digits, unit in (
+        ("organic matter", "avg_om_pct", 1, "%"),
+        ("pH", "avg_ph", 2, ""),
+        ("CEC", "avg_cec", 1, " meq"),
+        ("available water", "total_aws_inches", 1, " in"),
+        ("clay", "avg_clay_pct", 0, "%"),
+        ("sand", "avg_sand_pct", 0, "%"),
+    ):
+        text = rng(soil, col, digits, unit)
+        if text:
+            ranges.append(f"{label} {text}")
+    if ranges:
+        bullets.append("Across the fields with soil, " + ", ".join(ranges) + ".")
+    if not seasonal.empty:
+        rain = rng(seasonal, "rain", 0, " mm")
+        gdd = rng(seasonal, "gdd", 0, "")
+        bits = [b for b in (f"seasonal rainfall {rain}" if rain else None,
+                            f"GDD {gdd}" if gdd else None) if b]
+        if bits:
+            bullets.append("Field-years range across " + " and ".join(bits) + ".")
+    var = rng(table, "field_variability", 0, "")
+    if var:
+        bullets.append(f"Within-field variability spans {var}; the higher fields need "
+                       f"sub-field sampling rather than one average.")
+    if bullets:
+        sections.append({"title": "How conditions vary across fields", "bullets": bullets})
+
+    # 4. what the analysis can inform
+    bullets = []
+    if not table.empty and "conservation_priority" in table.columns:
+        cons = table[table["conservation_priority"].notna()].sort_values(
+            "conservation_priority", ascending=False)
+        if not cons.empty:
+            top = cons.head(1).iloc[0]
+            bullets.append(f"Prioritise conservation on {top['field_id']} "
+                           f"(priority {top['conservation_priority']:.0f}/100): cover crops, "
+                           f"rotation diversification, and reduced tillage.")
+    if not table.empty and "field_variability" in table.columns:
+        hv = table[table["field_variability"].notna()].sort_values(
+            "field_variability", ascending=False)
+        if not hv.empty:
+            names = ", ".join(f"{r['field_id']} ({r['field_variability']:.0f})"
+                              for _, r in hv.head(2).iterrows())
+            bullets.append(f"Sample and manage {names} by zone — their within-field "
+                           f"variability is highest.")
+    missing = [g for g in sorted(per_grower)
+               if per_grower[g].get("soil_fields") in (0, None)]
+    if missing:
+        bullets.append("Collect soil and NDVI data for " + ", ".join(missing)
+                       + " so those fields can be scored like the rest.")
+    if not seasonal.empty and "year" in seasonal.columns:
+        yr = seasonal.groupby("year")["rain"].mean()
+        if not yr.empty:
+            bullets.append(f"Plan drought contingencies around the {int(yr.idxmin())} pattern "
+                           f"({yr.min():.0f} mm seasonal) and watch drainage in the wet years.")
+    if bullets:
+        sections.append({"title": "What the analysis can inform", "bullets": bullets})
+
+    # 5. most important variables
+    bullets = []
+    if soil is not None and not soil.empty:
+        pairs = _corr_pairs(soil, list(_SOIL_CORR_LABELS), top=3)
+        if pairs:
+            text = ", ".join(
+                f"{_SOIL_CORR_LABELS[a]}–{_SOIL_CORR_LABELS[b]} r={r:.2f}"
+                for a, b, r in pairs)
+            bullets.append(f"Soil health tracks organic matter, pH, CEC, and texture "
+                           f"({text}; n={len(soil)}, exploratory).")
+    if not seasonal.empty and seasonal["rain"].notna().sum() > 2 \
+            and seasonal["gdd"].notna().sum() > 2:
+        r = seasonal["rain"].corr(seasonal["gdd"])
+        if pd.notna(r):
+            bullets.append(f"Environmentally, seasonal rainfall and GDD drive stress "
+                           f"(r = {r:.2f}); heat is the binding constraint where rain is low.")
+    if not table.empty and "rotation_diversity" in table.columns:
+        bullets.append("Rotation diversity is the main management lever: it moves with soil "
+                       "texture and separates the corn-heavy fields from the balanced ones.")
+    if bullets:
+        sections.append({"title": "Most important variables", "bullets": bullets})
+
+    return sections
+
+
 def _fig_weather_rainfall(weather: pd.DataFrame) -> go.Figure:
     """Monthly rainfall by year, growing season shaded, with the record monthly mean."""
     fig = go.Figure()

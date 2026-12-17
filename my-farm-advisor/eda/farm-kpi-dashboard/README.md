@@ -119,6 +119,64 @@ panels:
 
 The stress scales are echoed into `farm_kpi_metrics.json` under `stress_scales`.
 
+## Key findings
+
+The dashboard's closing **Key findings** panel derives these from the same data as
+the panels, so they move with the numbers. Values below are for the current
+`assignment-3` run.
+
+**Patterns and trends**
+
+- The three growers sit on a climate gradient: `ne-grower` is driest and hottest
+  (446 mm seasonal rain, 2,079 GDD), `ia-grower` coolest and wettest-seasonal
+  (578 mm, 1,708 GDD), and `il-grower` wettest annually (918 mm) at intermediate
+  heat (1,847 GDD).
+- Soil health separates the growers with soil data: `ia-grower` 90/100 (organic
+  matter 7.7%) vs `il-grower` 69/100 (3.3%).
+- Rotation diversity (Shannon) is highest where corn and soy are balanced:
+  `ia-grower` 0.74 (corn share 0.46) > `il-grower` 0.61 (0.58) > `ne-grower` 0.44
+  (0.66).
+- Across 2021–2025 the driest year was **2023** (391 mm seasonal) and the wettest
+  **2024** (626 mm); 2023 also ran hottest (1,957 GDD). Seasonal rainfall and heat
+  move inversely (r = −0.69 over 150 field-years).
+
+**Healthier and at-risk fields**
+
+- Healthiest soil: `ia-1` (91), `ia-2` (90), `ia-3` (88) — high organic matter,
+  near-neutral pH, high available water.
+- Most at risk: `il-3` (soil health 60, conservation priority 54, variability 79)
+  — a corn monoculture with low organic matter and low CEC.
+- Highest crop stress: `ne-8` (90/100) from heat and water pressure; lowest
+  sustainability index: `ne-6` (5/100).
+
+**How conditions vary across fields**
+
+- Across the fields with soil: organic matter 2.6–9.4%, pH 6.31–6.99, CEC
+  15.1–32.8 meq, available water 2.8–11.6 in, clay 14–32%, sand 17–60%.
+- Field-years range across seasonal rainfall 340–807 mm and GDD 1,515–2,238.
+- Within-field variability spans 32–79; the higher fields need sub-field sampling
+  rather than one average.
+
+**What the analysis can inform**
+
+- Prioritise conservation on `il-3` (priority 54/100): cover crops, rotation
+  diversification, and reduced tillage.
+- Sample and manage `il-3` (79) and `ia-3` (74) by zone — their within-field
+  variability is highest.
+- Collect soil and NDVI data for `ne-grower` so those fields can be scored like
+  the rest.
+- Plan drought contingencies around the 2023 pattern (391 mm) and watch drainage
+  in the wet years.
+
+**Most important variables**
+
+- Soil health tracks organic matter, pH, CEC, and texture (clay–sand r = −0.96,
+  organic matter–pH 0.89, pH–CEC 0.87; n = 6, exploratory).
+- Environmentally, seasonal rainfall and GDD drive stress (r = −0.69); heat is the
+  binding constraint where rain is low.
+- Rotation diversity is the main management lever: it moves with soil texture and
+  separates the corn-heavy fields from the balanced ones.
+
 ## Inputs
 
 Read from `${DATA_PIPELINE_DATA_ROOT}/data-pipeline`, never downloaded here:

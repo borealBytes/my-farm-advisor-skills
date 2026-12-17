@@ -12,7 +12,9 @@ definitions, a five-metric scorecard, a crop-stress breakdown, and
 conservation/variability); a multi-year weather analysis section (rainfall trends,
 climate anomalies, temperature/GDD, seasonal variability, and a weather-to-NDVI
 outcome panel); plus two geospatial maps (soil health/texture, and NDVI
-variability/environmental stress).
+variability/environmental stress). A closing **Key findings** section summarises
+the patterns and trends, the healthiest and most at-risk fields, how conditions
+vary, what decisions they inform, and which variables matter most.
 
 This is an opt-in, local/dev-only app: it binds 127.0.0.1 by default, has no
 authentication, and is meant to be run on the machine that holds the runtime data
@@ -104,6 +106,7 @@ from farm_kpi import (  # noqa: E402
     _load_weather,
     _soil_variability,
     compute_kpis,
+    key_findings,
     soil_metric_table,
     weather_outcome_table,
     weather_seasonal_table,
@@ -371,6 +374,16 @@ def _controls() -> html.Div:
     ])
 
 
+def findings_children(sel: dict) -> list:
+    """Data-derived Key findings block for the current grower/year selection."""
+    sections = key_findings(sel["kpis"], sel["soil"], sel["soil_metrics"], sel["weather"])
+    children: list = []
+    for section in sections:
+        children.append(html.H3(section["title"]))
+        children.append(html.Ul([html.Li(bullet) for bullet in section["bullets"]]))
+    return children
+
+
 def build_layout(sel: dict) -> html.Div:
     panels = []
     for graph_id, title, note, wide in PANELS:
@@ -383,6 +396,18 @@ def build_layout(sel: dict) -> html.Div:
                           config=GRAPH_CONFIG, style=GRAPH_STYLE),
             ],
         ))
+    panels.append(html.Div(
+        className="panel wide",
+        children=[
+            html.H2("Key findings"),
+            html.P("What the panels above show: the patterns and trends, the healthiest "
+                   "and most at-risk fields, how conditions vary, what decisions they "
+                   "inform, and which variables matter most. Derived from the same data as "
+                   "the panels; read the soil and correlation statements as exploratory.",
+                   className="note"),
+            html.Div(id="findings-body", children=findings_children(sel)),
+        ],
+    ))
     return html.Div(className="wrap", children=[
         html.Header(children=[
             html.Span("Live · Plotly Dash", className="kicker"),
@@ -408,7 +433,7 @@ def create_app() -> Dash:
     app.layout = build_layout(initial)
 
     @app.callback(
-        [Output("kpi-cards", "children")]
+        [Output("kpi-cards", "children"), Output("findings-body", "children")]
         + [Output(gid, "figure") for gid in GRAPH_IDS],
         [Input("grower-select", "value"), Input("year-select", "value"),
          Input("rank-metric", "value")],
@@ -416,9 +441,8 @@ def create_app() -> Dash:
     def _update(growers, year, rank_metric):
         growers = growers or []
         sel = selection_frames(growers, year)
-        return [kpi_cards(sel["kpis"])] + [
-            build_figure(gid, sel, rank_metric) for gid in GRAPH_IDS
-        ]
+        return ([kpi_cards(sel["kpis"]), findings_children(sel)]
+                + [build_figure(gid, sel, rank_metric) for gid in GRAPH_IDS])
 
     return app
 
@@ -452,6 +476,9 @@ _INDEX_STRING = """<!DOCTYPE html>
       .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin:0; }
       .panel.wide { grid-column:1 / -1; }
       .panel h2 { font-size:15px; margin:0 0 4px; }
+      .panel h3 { font-size:13px; margin:14px 0 4px; color:var(--accent); letter-spacing:.02em; }
+      .panel ul { margin:0; padding-left:18px; }
+      .panel li { margin:3px 0; font-size:13px; }
       .panel .note { color:var(--muted); font-size:13px; margin:0 0 10px; }
       footer { margin-top:34px; padding-top:16px; border-top:1px solid var(--line); color:var(--muted); font-size:13px; }
       /* Dash dropdown surface, kept legible on the dark background */

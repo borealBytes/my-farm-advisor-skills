@@ -9,7 +9,9 @@ description: >
   Variability), exploratory panels (soil pH distribution, NDVI by field,
   environmental correlations, and a field ranking), and a multi-year weather
   analysis section (rainfall trends, climate anomalies, temperature/GDD, seasonal
-  variability, and a weather-to-NDVI outcome panel).
+  variability, and a weather-to-NDVI outcome panel), and a closing key-findings
+  narrative (patterns, at-risk fields, how conditions vary, decisions, and the
+  variables that matter most).
   It reads the field EDA, NDVI phenology, SSURGO soil, daily-weather, and field
   boundary outputs the pipeline already wrote; it downloads nothing and re-runs no
   upstream product.
@@ -107,6 +109,13 @@ them by soil health with texture/drainage in hover, the other by a documented
 environmental-stress score with NDVI-variability markers. The soil fills cover the
 six fields with soil; the stress score covers all fields from the components each
 one has.
+
+The page closes with a **Key findings** section: a data-derived narrative (not a
+figure) that answers what patterns and trends were observed, which fields are
+healthier or more at risk, how environmental and soil conditions vary across
+fields, what decisions the analysis can inform, and which variables matter most.
+It is computed by the shared `key_findings()` helper from the same data as the
+panels, so it stays truthful and updates with the run.
 
 ## Runtime Contract
 

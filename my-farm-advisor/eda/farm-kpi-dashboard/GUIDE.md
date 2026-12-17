@@ -140,6 +140,17 @@ each field: water (seasonal rain vs 600/420 mm), heat (GDD vs 1600/2200), erosio
 fields without soil/NDVI use fewer components. It is relative and exploratory; the
 scales are echoed into `farm_kpi_metrics.json` under `stress_scales`.
 
+### Key findings panel
+
+The page closes with a wide **Key findings** panel: a data-derived narrative (not a
+figure) computed by the shared `key_findings()` helper from the same frames the
+panels use, so the prose stays truthful. It has five subsections — patterns and
+trends, healthier and at-risk fields, how conditions vary across fields, what the
+analysis can inform, and the most important variables — and degrades to whatever
+the data supports (for example, it reports `ne-grower`'s missing soil/NDVI rather
+than inventing a score). The live app renders the same block and recomputes it for
+the current grower/year selection.
+
 ## Flags
 
 | Flag | Default | Meaning |

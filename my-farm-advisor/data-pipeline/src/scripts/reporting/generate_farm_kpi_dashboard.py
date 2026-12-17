@@ -17,6 +17,9 @@ KPIs:
   * Soil health section - definitions, a five-metric scorecard (soil health,
     sustainability, crop stress, conservation priority, field variability), a
     crop-stress breakdown, and conservation/variability for the six soil fields.
+  * Key findings - a closing narrative derived from the same data: patterns and
+    trends, the healthiest and most at-risk fields, how conditions vary, what
+    decisions they inform, and which variables matter most.
   * Sustainability indicators - rotation diversity and balance, organic matter,
     erosion and pH health, and the seasonal water-vs-heat balance.
   * Exploratory panels - soil pH distribution, NDVI by field, environmental
@@ -136,6 +139,7 @@ from farm_kpi import (  # noqa: E402
     _rel,
     _sha256,
     compute_kpis,
+    key_findings,
     soil_metric_coverage,
     soil_metric_means,
     soil_metric_table,
@@ -182,6 +186,24 @@ def _panel(title: str, note: str, fig: go.Figure, div_id: str,
     )
 
 
+def _findings_block(sections: list[dict]) -> str:
+    """Wide panel rendering the data-derived Key findings narrative."""
+    if not sections:
+        return ""
+    parts = []
+    for section in sections:
+        items = "".join(f"<li>{bullet}</li>" for bullet in section["bullets"])
+        parts.append(f"<h3>{section['title']}</h3><ul>{items}</ul>")
+    return (
+        '<section class="panel wide"><h2>Key findings</h2>'
+        '<p class="note">What the panels above show: the patterns and trends, the '
+        'healthiest and most at-risk fields, how conditions vary, what decisions they '
+        'inform, and which variables matter most. Derived from the same data as the '
+        'panels; read the soil and correlation statements as exploratory.</p>'
+        + "".join(parts) + '</section>'
+    )
+
+
 def _page(kpis: dict, blocks: list[str], footer: str) -> str:
     return f"""<!doctype html>
 <html lang="en">
@@ -209,6 +231,9 @@ def _page(kpis: dict, blocks: list[str], footer: str) -> str:
   .panel {{ background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin:0; }}
   .panel.wide {{ grid-column:1 / -1; }}
   .panel h2 {{ font-size:15px; margin:0 0 4px; }}
+  .panel h3 {{ font-size:13px; margin:14px 0 4px; color:var(--accent); letter-spacing:.02em; }}
+  .panel ul {{ margin:0; padding-left:18px; }}
+  .panel li {{ margin:3px 0; font-size:13px; }}
   .panel .note {{ color:var(--muted); font-size:13px; margin:0 0 10px; }}
   footer {{ margin-top:34px; padding-top:16px; border-top:1px solid var(--line); color:var(--muted); font-size:13px; }}
   code {{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; }}
@@ -378,6 +403,9 @@ def build_dashboard(kpis: dict, fields, soil, pheno, series, weather, boundaries
         "erosion, vegetation), with NDVI-variability markers for the six fields with "
         "scenes. Stress is relative and exploratory; schematic map, no basemap tiles.",
         _fig_stress_map(fields, soil, series, boundaries), "kpi_stress_map"))
+
+    blocks.append(_findings_block(
+        key_findings(kpis, soil, soil_metrics, weather)))
 
     footer = (
         f"{kpis['overall']['fields']} fields · {kpis['overall']['growers']} growers · "

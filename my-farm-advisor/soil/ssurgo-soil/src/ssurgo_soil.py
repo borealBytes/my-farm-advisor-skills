@@ -83,6 +83,10 @@ EXTENDED_NUMERIC_COLUMNS = [
     "hydgrpdcd",
 ]
 
+# Numeric coercion list used by get_soil_for_polygon/get_soil_at_point
+# (NameError bug fixed in place 2026-12-17 during the G2F gps-audit run).
+NUMERIC_COLUMNS = EXTENDED_NUMERIC_COLUMNS
+
 
 def _check_deps() -> None:
     """Raise ImportError if required packages are missing."""

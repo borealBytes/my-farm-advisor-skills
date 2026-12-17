@@ -1,7 +1,7 @@
 # Farm KPI Dashboard Guide
 
-KPI definitions, panel catalogue, generator flags, determinism rules, and
-troubleshooting for the interactive farm KPI dashboard.
+KPI definitions, the section/panel catalogue, generator flags, determinism
+rules, and troubleshooting for the interactive farm KPI dashboard.
 
 ## KPI definitions
 
@@ -43,9 +43,29 @@ those sub-scores do not vary.
 
 These display scores are context, not targets.
 
-## Panels
+## Sections
 
-`farm_kpi_dashboard.html` has six KPI cards followed by:
+`farm_kpi_dashboard.html` and the Dash app group every panel under one of five
+named sections, in this order, with the closing Key findings narrative last:
+
+| # | Section | Panels |
+| --- | --- | --- |
+| 1 | **KPI** | Six KPI cards; Fields by grower; Acreage by grower; Average NDVI by grower; Average rainfall by grower; Soil health score by field; Soil health sub-scores by grower; Sustainability — rotation; Sustainability — soil quality; Sustainability — water vs heat |
+| 2 | **Exploratory Visualizations** | Soil pH distribution; NDVI distribution by field; Environmental correlations; Field ranking |
+| 3 | **Geospatial Analysis** | Field map — data coverage; Geospatial — soil health & texture; Geospatial — vegetation & environmental stress |
+| 4 | **Weather Health** | Weather — rainfall trends; climate anomalies; temperature & growing degree days; seasonal variability; conditions vs crop outcome |
+| 5 | **Soil Health** | Soil health — metric definitions; five-metric scorecard; crop stress breakdown; conservation & variability |
+| 6 | **Key findings** | The closing data-derived narrative block |
+
+The grouping is presentational: it makes the existing panel families explicit and
+does not change any figure or its inputs. The static page renders each section as
+`<section class="section"><h2 class="section-title">…</h2><div class="grid">…</div></section>`;
+the Dash app renders the same sections from its `SECTIONS` list, with the KPI
+cards inside the KPI section.
+
+### KPI
+
+The KPI section opens with the six KPI cards, then:
 
 | Panel | Figure type | Reads | What it shows |
 | --- | --- | --- | --- |
@@ -58,12 +78,60 @@ These display scores are context, not targets.
 | Sustainability — rotation | Grouped bar | `field_metrics.csv` | Rotation diversity and corn–soy balance (/100). |
 | Sustainability — soil quality | Grouped bar | `ssurgo_summary.csv` | Organic matter, erosion, and pH health per grower. |
 | Sustainability — water vs heat | Scatter | `field_metrics.csv` | Seasonal rainfall against GDD for every field. |
+
+### Exploratory Visualizations
+
+Four panels cover the fields with soil/NDVI data (six fields here), so they are
+exploratory, not statistical:
+
+| Panel | Figure type | Reads | What it shows |
+| --- | --- | --- | --- |
+| Soil pH distribution | Histogram + point rug | `ssurgo_summary.csv` | Topsoil pH across the soil fields; the 6.5–7.0 ideal band is shaded and the mean marked. |
+| NDVI distribution by field | Box + points | `seasonal_series.csv` | Per-scene NDVI for each field with scenes; the app narrows this to the selected year. |
+| Environmental correlations | Heatmap | field EDA + soil + phenology | Pearson r among seasonal/annual rain, GDD, rotation, OM, pH, CEC, AWS, clay, sand, and NDVI; the title reports `n`. |
+| Field ranking | Horizontal bar | field EDA / soil / phenology | Fields ranked by seasonal rainfall (default), acreage, mean NDVI, or soil health; largest at top. |
+
+The pH and correlation panels cover only the fields with soil/NDVI data (six
+fields here). The rainfall-ranking panel covers all fields with weather.
+
+### Geospatial Analysis
+
+Three schematic maps (real field polygons, no basemap tiles):
+
+| Panel | Figure type | Reads | What it shows |
+| --- | --- | --- | --- |
 | Field map — data coverage | `Scattergeo`, no basemap tiles | `field_metrics.csv` centroids | Fields colored by grower; hover shows which of soil/NDVI are available. |
+| Geospatial — soil health & texture | Polygon choropleth (`Choropleth` + `Scattergeo`) | `field_boundary.geojson` + `ssurgo_summary.csv` | Field polygons filled by soil health score; hover shows dominant soil, drainage class, texture (derived from clay/sand), clay/sand, OM, pH. Filled fields are the six with soil; the rest are outlined. |
+| Geospatial — vegetation & environmental stress | Polygon choropleth + centroid markers | boundaries + field EDA + soil + phenology | Field polygons filled by a documented environmental-stress score (water, heat, erosion, vegetation); NDVI-variability markers (mean, std, range) sit on the fields with scenes. |
 
-### Soil health panels
+The environmental-stress score is a heuristic over the components available for
+each field: water (seasonal rain vs 600/420 mm), heat (GDD vs 1600/2200), erosion
+(`erosion_risk`), and vegetation (mean NDVI vs 0.5/0.2), averaged with `skipna`, so
+fields without soil/NDVI use fewer components. It is relative and exploratory; the
+scales are echoed into `farm_kpi_metrics.json` under `stress_scales`.
 
-Four panels form the soil health section, inserted after the sustainability
-panels. They share one `soil_metric_table()` from the shared lib, so the static
+### Weather Health
+
+Five multi-year panels (2021–2025) ignore the year selector and average or filter
+over the selected growers:
+
+| Panel | Figure type | Reads | What it shows |
+| --- | --- | --- | --- |
+| Weather — rainfall trends | Lines per year + record mean | daily weather | Monthly rainfall by year, Apr–Sep growing season shaded, and the five-year monthly mean. Covers all fields with weather. |
+| Weather — climate anomalies | Two heatmaps | daily weather | Year × month precipitation (mm) and temperature (°C) anomalies against the 2021–2025 monthly record, with z-scores in hover. |
+| Weather — temperature & growing degree days | Band + line; cumulative curves | daily weather | Monthly mean temperature with the min–max range, and cumulative GDD (mean method, base 10 °C) by year over Apr–Sep with the season mean marked. |
+| Weather — seasonal variability | Box + all points | daily weather | Seasonal rainfall and GDD for every field-year (30 fields × 5 years), grouped by year, so within- and across-year spread is visible. |
+| Weather — conditions vs crop outcome | Scatter + linear fit | daily weather + `seasonal_series.csv` | Mean NDVI against seasonal rainfall and GDD for the matched field-years (six fields × five years, n = 30), with `r` reported. |
+
+Anomalies are relative to the five-year monthly record here, **not** a 30-year
+climate norm, and the outcome panel is an exploratory association, not a yield
+model. GDD uses the same convention as the field EDA (mean method, base 10 °C,
+Apr–Sep) so the panels reconcile with `gdd_seasonal_mean`; the season window and
+baseline years are echoed into `farm_kpi_metrics.json` under `weather_context`.
+
+### Soil Health
+
+Four panels share one `soil_metric_table()` from the shared lib, so the static
 page and the app show identical values. The five metrics are documented
 heuristics, not validated agronomic indices.
 
@@ -91,58 +159,9 @@ so they do not change with the year selector. Scales and per-field values are
 echoed into `farm_kpi_metrics.json` under `soil_metric_scales`,
 `soil_metric_coverage`, `soil_metric_means`, and `soil_metrics`.
 
-### Exploratory panels
+### Key findings
 
-Four panels are added on top of the catalogue above:
-
-| Panel | Figure type | Reads | What it shows |
-| --- | --- | --- | --- |
-| Soil pH distribution | Histogram + point rug | `ssurgo_summary.csv` | Topsoil pH across the soil fields; the 6.5–7.0 ideal band is shaded and the mean marked. |
-| NDVI distribution by field | Box + points | `seasonal_series.csv` | Per-scene NDVI for each field with scenes; the app narrows this to the selected year. |
-| Environmental correlations | Heatmap | field EDA + soil + phenology | Pearson r among seasonal/annual rain, GDD, rotation, OM, pH, CEC, AWS, clay, sand, and NDVI; the title reports `n`. |
-| Field ranking | Horizontal bar | field EDA / soil / phenology | Fields ranked by seasonal rainfall (default), acreage, mean NDVI, or soil health; largest at top. |
-
-The pH and correlation panels cover only the fields with soil/NDVI data (six
-fields here), so they are exploratory, not statistical. The rainfall-ranking panel
-covers all fields with weather.
-
-### Weather panels
-
-Five multi-year panels (2021–2025) form the weather analysis section. They ignore
-the year selector and average or filter over the selected growers:
-
-| Panel | Figure type | Reads | What it shows |
-| --- | --- | --- | --- |
-| Weather — rainfall trends | Lines per year + record mean | daily weather | Monthly rainfall by year, Apr–Sep growing season shaded, and the five-year monthly mean. Covers all fields with weather. |
-| Weather — climate anomalies | Two heatmaps | daily weather | Year × month precipitation (mm) and temperature (°C) anomalies against the 2021–2025 monthly record, with z-scores in hover. |
-| Weather — temperature & growing degree days | Band + line; cumulative curves | daily weather | Monthly mean temperature with the min–max range, and cumulative GDD (mean method, base 10 °C) by year over Apr–Sep with the season mean marked. |
-| Weather — seasonal variability | Box + all points | daily weather | Seasonal rainfall and GDD for every field-year (30 fields × 5 years), grouped by year, so within- and across-year spread is visible. |
-| Weather — conditions vs crop outcome | Scatter + linear fit | daily weather + `seasonal_series.csv` | Mean NDVI against seasonal rainfall and GDD for the matched field-years (six fields × five years, n = 30), with `r` reported. |
-
-Anomalies are relative to the five-year monthly record here, **not** a 30-year
-climate norm, and the outcome panel is an exploratory association, not a yield
-model. GDD uses the same convention as the field EDA (mean method, base 10 °C,
-Apr–Sep) so the panels reconcile with `gdd_seasonal_mean`; the season window and
-baseline years are echoed into `farm_kpi_metrics.json` under `weather_context`.
-
-### Geospatial panels
-
-Two schematic maps (real field polygons, no basemap tiles) round out the page:
-
-| Panel | Figure type | Reads | What it shows |
-| --- | --- | --- | --- |
-| Geospatial — soil health & texture | Polygon choropleth (`Choropleth` + `Scattergeo`) | `field_boundary.geojson` + `ssurgo_summary.csv` | Field polygons filled by soil health score; hover shows dominant soil, drainage class, texture (derived from clay/sand), clay/sand, OM, pH. Filled fields are the six with soil; the rest are outlined. |
-| Geospatial — vegetation & environmental stress | Polygon choropleth + centroid markers | boundaries + field EDA + soil + phenology | Field polygons filled by a documented environmental-stress score (water, heat, erosion, vegetation); NDVI-variability markers (mean, std, range) sit on the fields with scenes. |
-
-The environmental-stress score is a heuristic over the components available for
-each field: water (seasonal rain vs 600/420 mm), heat (GDD vs 1600/2200), erosion
-(`erosion_risk`), and vegetation (mean NDVI vs 0.5/0.2), averaged with `skipna`, so
-fields without soil/NDVI use fewer components. It is relative and exploratory; the
-scales are echoed into `farm_kpi_metrics.json` under `stress_scales`.
-
-### Key findings panel
-
-The page closes with a wide **Key findings** panel: a data-derived narrative (not a
+The page closes with a wide **Key findings** section: a data-derived narrative (not a
 figure) computed by the shared `key_findings()` helper from the same frames the
 panels use, so the prose stays truthful. It has five subsections — patterns and
 trends, healthier and at-risk fields, how conditions vary across fields, what the

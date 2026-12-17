@@ -16,6 +16,12 @@ variability/environmental stress). A closing **Key findings** section summarises
 the patterns and trends, the healthiest and most at-risk fields, how conditions
 vary, what decisions they inform, and which variables matter most.
 
+The panels are grouped under five named sections, in order - KPI, Exploratory
+Visualizations, Geospatial Analysis, Weather Health, Soil Health - with the
+closing Key findings narrative last. The grouping is presentational: it makes the
+existing panel families explicit and does not change any figure or its inputs.
+The section list lives in SECTIONS; PANELS and GRAPH_IDS are derived from it.
+
 This is an opt-in, local/dev-only app: it binds 127.0.0.1 by default, has no
 authentication, and is meant to be run on the machine that holds the runtime data
 tree. It reads data the pipeline has already written and downloads nothing.
@@ -115,86 +121,98 @@ from farm_kpi import (  # noqa: E402
 GRAPH_CONFIG = {"displaylogo": False, "responsive": True}
 GRAPH_STYLE = {"width": "100%"}
 
-# Panel definitions: (graph_id, title, note, wide). The figure itself is built
-# per selection by build_figure() below.
-PANELS = [
-    ("g-fields", "Fields by grower", "Field count for each grower.", False),
-    ("g-acreage", "Acreage by grower", "Total field acreage per grower.", False),
-    ("g-ndvi", "Average NDVI by grower",
-     "Mean of cloud-screened scene NDVI (bars) with the mean peak NDVI (diamonds). "
-     "This is the only panel the year selector changes; only fields with downloaded "
-     "scenes are covered.", False),
-    ("g-rain", "Average rainfall by grower",
-     "Seasonal (Apr–Sep) and annual precipitation, per-field NASA POWER means.", False),
-    ("g-soil", "Soil health score by field",
-     "Heuristic composite (/100) of organic matter, pH, CEC, available water, and erosion risk.",
-     False),
-    ("g-soil-radar", "Soil health sub-scores by grower",
-     "Component sub-scores averaged per grower; only growers with soil data appear.", False),
-    ("g-sust-rot", "Sustainability — rotation",
-     "Rotation diversity (Shannon vs ln 5) and corn–soy balance (100 = even split).", False),
-    ("g-sust-soil", "Sustainability — soil quality",
-     "Soil quality indicators per grower; only growers with soil data appear.", False),
-    ("g-water-heat", "Sustainability — water vs heat",
-     "Seasonal rainfall against accumulated heat (GDD) for every field.", False),
-    ("g-soil-defs", "Soil health — metric definitions",
-     "How each of the five soil-health metrics is built, what it represents, its scale "
-     "and direction, and its coverage. Documented heuristics over SSURGO and field data.",
-     True),
-    ("g-soil-scorecard", "Soil health — five-metric scorecard",
-     "Six fields with SSURGO soil × five metrics. Colour is a common concern scale "
-     "(0 = best, 100 = most concern); cell text is the metric's own score and hover shows "
-     "its components.", True),
-    ("g-soil-stress", "Soil health — crop stress breakdown",
-     "The four components that compose the Crop Stress Indicator for the six soil fields; "
-     "each contributes a quarter of the mean, so the stack top is the indicator. "
-     "Environmental pressure only — not pest, disease, or nutrient stress.", False),
-    ("g-soil-consvar", "Soil health — conservation & variability",
-     "Conservation Priority (higher = more need) and Field Variability (higher = more "
-     "heterogeneous) for the six soil fields; hover shows the components and the SSURGO "
-     "map-unit spread.", False),
-    ("g-ph-dist", "Soil pH distribution",
-     "Distribution of topsoil pH across the selected fields with soil; the shaded band "
-     "marks the 6.5–7.0 ideal range. Only fields with soil are covered.", False),
-    ("g-ndvi-fields", "NDVI distribution by field",
-     "Per-scene NDVI for each selected field with scenes, for the selected year. Only "
-     "fields with downloaded scenes are covered.", False),
-    ("g-corr", "Environmental correlations",
-     "Pearson correlation among field environmental variables for the current selection. "
-     "Small sample — read as exploratory.", False),
-    ("g-rank", "Field ranking",
-     "Fields ranked by the chosen metric (largest at top).", False),
-    ("g-weather-rain", "Weather — rainfall trends",
-     "Monthly rainfall by year, averaged over the selected fields; the shaded band is the "
-     "Apr–Sep growing season and the dashed line is the five-year monthly mean. A multi-year "
-     "trend that ignores the year selector.", False),
-    ("g-weather-anomaly", "Weather — climate anomalies",
-     "Year × month precipitation and temperature anomalies against the 2021–2025 monthly "
-     "record for the selected fields. A short-baseline deviation, not a 30-year climate norm.",
-     False),
-    ("g-weather-gdd", "Weather — temperature & growing degree days",
-     "Left: monthly mean temperature with the min–max range. Right: cumulative GDD "
-     "(mean method, base 10 °C) by year over the Apr–Sep growing season. GDD accumulation "
-     "tracks crop development pace.", False),
-    ("g-weather-var", "Weather — seasonal variability",
-     "Seasonal (Apr–Sep) rainfall and GDD for every selected field-year, grouped by year; "
-     "spread within and across years is production risk.", False),
-    ("g-weather-outcome", "Weather — conditions vs crop outcome",
-     "Mean NDVI against seasonal rainfall and GDD for the matched field-years (six fields × "
-     "five years, n = 30) with a linear fit. Exploratory, not a yield model; ignores the "
-     "year selector.", False),
-    ("g-map", "Field map — data coverage",
-     "Field centroids colored by grower; hover shows which layers are available. "
-     "Schematic, not a tiled basemap.", True),
-    ("g-soil-map", "Geospatial — soil health & texture",
-     "Field polygons filled by soil health score, with dominant soil, drainage class, "
-     "and texture (clay/sand) in hover. Filled fields are the six with SSURGO soil; the "
-     "rest are outlined. Schematic map, no basemap tiles.", True),
-    ("g-stress-map", "Geospatial — vegetation & environmental stress",
-     "Field polygons filled by a documented environmental-stress score (water, heat, "
-     "erosion, vegetation), with NDVI-variability markers for the fields with scenes. "
-     "Stress is relative and exploratory; schematic map, no basemap tiles.", True),
+# Panel definitions grouped into the dashboard's named sections. Each panel is
+# (graph_id, title, note, wide); the figure itself is built per selection by
+# build_figure() below.
+SECTIONS = [
+    ("KPI", [
+        ("g-fields", "Fields by grower", "Field count for each grower.", False),
+        ("g-acreage", "Acreage by grower", "Total field acreage per grower.", False),
+        ("g-ndvi", "Average NDVI by grower",
+         "Mean of cloud-screened scene NDVI (bars) with the mean peak NDVI (diamonds). "
+         "This is the only panel the year selector changes; only fields with downloaded "
+         "scenes are covered.", False),
+        ("g-rain", "Average rainfall by grower",
+         "Seasonal (Apr–Sep) and annual precipitation, per-field NASA POWER means.", False),
+        ("g-soil", "Soil health score by field",
+         "Heuristic composite (/100) of organic matter, pH, CEC, available water, and erosion risk.",
+         False),
+        ("g-soil-radar", "Soil health sub-scores by grower",
+         "Component sub-scores averaged per grower; only growers with soil data appear.", False),
+        ("g-sust-rot", "Sustainability — rotation",
+         "Rotation diversity (Shannon vs ln 5) and corn–soy balance (100 = even split).", False),
+        ("g-sust-soil", "Sustainability — soil quality",
+         "Soil quality indicators per grower; only growers with soil data appear.", False),
+        ("g-water-heat", "Sustainability — water vs heat",
+         "Seasonal rainfall against accumulated heat (GDD) for every field.", False),
+    ]),
+    ("Exploratory Visualizations", [
+        ("g-ph-dist", "Soil pH distribution",
+         "Distribution of topsoil pH across the selected fields with soil; the shaded band "
+         "marks the 6.5–7.0 ideal range. Only fields with soil are covered.", False),
+        ("g-ndvi-fields", "NDVI distribution by field",
+         "Per-scene NDVI for each selected field with scenes, for the selected year. Only "
+         "fields with downloaded scenes are covered.", False),
+        ("g-corr", "Environmental correlations",
+         "Pearson correlation among field environmental variables for the current selection. "
+         "Small sample — read as exploratory.", False),
+        ("g-rank", "Field ranking",
+         "Fields ranked by the chosen metric (largest at top).", False),
+    ]),
+    ("Geospatial Analysis", [
+        ("g-map", "Field map — data coverage",
+         "Field centroids colored by grower; hover shows which layers are available. "
+         "Schematic, not a tiled basemap.", True),
+        ("g-soil-map", "Geospatial — soil health & texture",
+         "Field polygons filled by soil health score, with dominant soil, drainage class, "
+         "and texture (clay/sand) in hover. Filled fields are the six with SSURGO soil; the "
+         "rest are outlined. Schematic map, no basemap tiles.", True),
+        ("g-stress-map", "Geospatial — vegetation & environmental stress",
+         "Field polygons filled by a documented environmental-stress score (water, heat, "
+         "erosion, vegetation), with NDVI-variability markers for the fields with scenes. "
+         "Stress is relative and exploratory; schematic map, no basemap tiles.", True),
+    ]),
+    ("Weather Health", [
+        ("g-weather-rain", "Weather — rainfall trends",
+         "Monthly rainfall by year, averaged over the selected fields; the shaded band is the "
+         "Apr–Sep growing season and the dashed line is the five-year monthly mean. A multi-year "
+         "trend that ignores the year selector.", False),
+        ("g-weather-anomaly", "Weather — climate anomalies",
+         "Year × month precipitation and temperature anomalies against the 2021–2025 monthly "
+         "record for the selected fields. A short-baseline deviation, not a 30-year climate norm.",
+         False),
+        ("g-weather-gdd", "Weather — temperature & growing degree days",
+         "Left: monthly mean temperature with the min–max range. Right: cumulative GDD "
+         "(mean method, base 10 °C) by year over the Apr–Sep growing season. GDD accumulation "
+         "tracks crop development pace.", False),
+        ("g-weather-var", "Weather — seasonal variability",
+         "Seasonal (Apr–Sep) rainfall and GDD for every selected field-year, grouped by year; "
+         "spread within and across years is production risk.", False),
+        ("g-weather-outcome", "Weather — conditions vs crop outcome",
+         "Mean NDVI against seasonal rainfall and GDD for the matched field-years (six fields × "
+         "five years, n = 30) with a linear fit. Exploratory, not a yield model; ignores the "
+         "year selector.", False),
+    ]),
+    ("Soil Health", [
+        ("g-soil-defs", "Soil health — metric definitions",
+         "How each of the five soil-health metrics is built, what it represents, its scale "
+         "and direction, and its coverage. Documented heuristics over SSURGO and field data.",
+         True),
+        ("g-soil-scorecard", "Soil health — five-metric scorecard",
+         "Six fields with SSURGO soil × five metrics. Colour is a common concern scale "
+         "(0 = best, 100 = most concern); cell text is the metric's own score and hover shows "
+         "its components.", True),
+        ("g-soil-stress", "Soil health — crop stress breakdown",
+         "The four components that compose the Crop Stress Indicator for the six soil fields; "
+         "each contributes a quarter of the mean, so the stack top is the indicator. "
+         "Environmental pressure only — not pest, disease, or nutrient stress.", False),
+        ("g-soil-consvar", "Soil health — conservation & variability",
+         "Conservation Priority (higher = more need) and Field Variability (higher = more "
+         "heterogeneous) for the six soil fields; hover shows the components and the SSURGO "
+         "map-unit spread.", False),
+    ]),
 ]
+PANELS = [panel for _, panels in SECTIONS for panel in panels]
 GRAPH_IDS = [p[0] for p in PANELS]
 
 
@@ -384,30 +402,42 @@ def findings_children(sel: dict) -> list:
     return children
 
 
-def build_layout(sel: dict) -> html.Div:
-    panels = []
-    for graph_id, title, note, wide in PANELS:
-        panels.append(html.Div(
-            className="panel wide" if wide else "panel",
-            children=[
-                html.H2(title),
-                html.P(note, className="note"),
-                dcc.Graph(id=graph_id, figure=build_figure(graph_id, sel),
-                          config=GRAPH_CONFIG, style=GRAPH_STYLE),
-            ],
-        ))
-    panels.append(html.Div(
-        className="panel wide",
+def _panel_div(sel: dict, panel: tuple) -> html.Div:
+    graph_id, title, note, wide = panel
+    return html.Div(
+        className="panel wide" if wide else "panel",
         children=[
-            html.H2("Key findings"),
-            html.P("What the panels above show: the patterns and trends, the healthiest "
-                   "and most at-risk fields, how conditions vary, what decisions they "
-                   "inform, and which variables matter most. Derived from the same data as "
-                   "the panels; read the soil and correlation statements as exploratory.",
-                   className="note"),
-            html.Div(id="findings-body", children=findings_children(sel)),
+            html.H2(title),
+            html.P(note, className="note"),
+            dcc.Graph(id=graph_id, figure=build_figure(graph_id, sel),
+                      config=GRAPH_CONFIG, style=GRAPH_STYLE),
         ],
-    ))
+    )
+
+
+def build_layout(sel: dict) -> html.Div:
+    sections = []
+    for title, panels in SECTIONS:
+        children = [html.H2(title, className="section-title")]
+        if title == "KPI":
+            children.append(html.Div(id="kpi-cards", className="kpis",
+                                     children=kpi_cards(sel["kpis"])))
+        children.append(html.Div(className="grid",
+                                 children=[_panel_div(sel, panel) for panel in panels]))
+        sections.append(html.Section(className="section", children=children))
+    sections.append(html.Section(className="section", children=[
+        html.H2("Key findings", className="section-title"),
+        html.Div(className="grid", children=[
+            html.Div(className="panel wide", children=[
+                html.P("What the panels above show: the patterns and trends, the healthiest "
+                       "and most at-risk fields, how conditions vary, what decisions they "
+                       "inform, and which variables matter most. Derived from the same data as "
+                       "the panels; read the soil and correlation statements as exploratory.",
+                       className="note"),
+                html.Div(id="findings-body", children=findings_children(sel)),
+            ]),
+        ]),
+    ]))
     return html.Div(className="wrap", children=[
         html.Header(children=[
             html.Span("Live · Plotly Dash", className="kicker"),
@@ -418,8 +448,7 @@ def build_layout(sel: dict) -> html.Div:
                    "Local/dev app — no authentication.", className="lede"),
         ]),
         _controls(),
-        html.Div(id="kpi-cards", className="kpis", children=kpi_cards(sel["kpis"])),
-        html.Div(className="grid", children=panels),
+        *sections,
         html.Footer(children=[
             "Generated by farm_kpi_dash_app.py · local/dev only · runtime artifact, not committed."
         ]),
@@ -464,10 +493,13 @@ _INDEX_STRING = """<!DOCTYPE html>
         border:1px solid var(--line); border-radius:999px; padding:5px 12px; margin-bottom:14px; }
       h1 { font-size:28px; margin:0 0 8px; letter-spacing:-.02em; }
       p.lede { color:var(--muted); margin:0; max-width:82ch; }
+      .section { margin:30px 0 0; }
+      .section-title { font-size:19px; margin:0 0 12px; letter-spacing:-.01em;
+        border-bottom:1px solid var(--line); padding-bottom:8px; }
       .controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin:20px 0 4px; }
       .control { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
       .control-label { display:block; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin-bottom:6px; }
-      .kpis { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:20px 0; }
+      .kpis { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:0 0 14px; }
       .kpi { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
       .kpi-label { display:block; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
       .kpi-value { display:block; font-size:30px; font-weight:700; margin:6px 0 2px; letter-spacing:-.02em; }

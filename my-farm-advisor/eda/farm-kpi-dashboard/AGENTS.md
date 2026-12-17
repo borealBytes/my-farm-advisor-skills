@@ -40,6 +40,15 @@ PNG/PDF/CSV artifacts or their generators. Read the static generators' CSVs; do
 not duplicate their analysis logic. Keep each KPI's coverage visible and keep the
 shared caveats with the page.
 
+## Section rule
+
+- Keep the five named sections (KPI, Exploratory Visualizations, Geospatial
+  Analysis, Weather Health, Soil Health) and the closing Key findings narrative in
+  one place on each surface: the static generator's `sections` list and the app's
+  `SECTIONS` list. `PANELS`/`GRAPH_IDS` in the app are derived from `SECTIONS`.
+- Grouping is presentational: do not move a figure's inputs or change its math when
+  regrouping, and keep the KPI cards inside the KPI section.
+
 ## Metric rule
 
 - The soil health score is a documented heuristic composite; keep its scales in

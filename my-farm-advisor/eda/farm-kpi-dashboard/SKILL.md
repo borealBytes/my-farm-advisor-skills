@@ -4,14 +4,16 @@ description: >
   Interactive Plotly farm KPI dashboard for My Farm Advisor. Use when a request
   needs headline farm KPIs (total field count, total acreage, average NDVI,
   average rainfall, a soil health score, and sustainability indicators) in one
-  self-contained HTML page, with a soil health section that defines and scores five
-  metrics (Soil Health, Sustainability, Crop Stress, Conservation Priority, Field
-  Variability), exploratory panels (soil pH distribution, NDVI by field,
-  environmental correlations, and a field ranking), and a multi-year weather
-  analysis section (rainfall trends, climate anomalies, temperature/GDD, seasonal
-  variability, and a weather-to-NDVI outcome panel), and a closing key-findings
-  narrative (patterns, at-risk fields, how conditions vary, decisions, and the
-  variables that matter most).
+  self-contained HTML page, grouped into five named sections (KPI, Exploratory
+  Visualizations, Geospatial Analysis, Weather Health, Soil Health) plus a closing
+  key-findings narrative. The soil health section defines and scores five metrics
+  (Soil Health, Sustainability, Crop Stress, Conservation Priority, Field
+  Variability); the exploratory panels cover soil pH distribution, NDVI by field,
+  environmental correlations, and a field ranking; the weather section covers
+  rainfall trends, climate anomalies, temperature/GDD, seasonal variability, and a
+  weather-to-NDVI outcome panel; and the key-findings narrative reports patterns,
+  at-risk fields, how conditions vary, decisions, and the variables that matter
+  most.
   It reads the field EDA, NDVI phenology, SSURGO soil, daily-weather, and field
   boundary outputs the pipeline already wrote; it downloads nothing and re-runs no
   upstream product.
@@ -86,6 +88,16 @@ Sustainability and Crop Stress are filled for all fields from the components eac
 one has.
 
 ## What It Renders
+
+Both surfaces group every panel under five named sections, in this order, with the
+closing Key findings narrative last: **KPI** (the six KPI cards plus fields,
+acreage, NDVI, rainfall, soil health, and sustainability panels), **Exploratory
+Visualizations**, **Geospatial Analysis**, **Weather Health**, and **Soil Health**.
+The grouping is presentational — it makes the existing panel families explicit and
+does not change any figure or its inputs. The static page renders each section as
+`<section class="section">` with an `<h2 class="section-title">`; the Dash app
+renders the same sections from its `SECTIONS` list, with the KPI cards inside the
+KPI section.
 
 Beyond the six KPI cards and the per-grower/sustainability panels, both surfaces
 add four exploratory panels: a **soil pH distribution**, an **NDVI distribution by

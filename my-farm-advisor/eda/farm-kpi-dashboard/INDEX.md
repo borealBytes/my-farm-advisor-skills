@@ -6,7 +6,7 @@ File-level navigation for the farm KPI dashboard subskill.
 
 - [SKILL.md](SKILL.md) — routing entrypoint: when to use, scope, runtime contract, output policy, live Dash app.
 - [README.md](README.md) — overview, KPIs, inputs, outputs, usage, live Dash app, linking the hub.
-- [GUIDE.md](GUIDE.md) — KPI definitions, soil-score scales, panels, flags, determinism, troubleshooting.
+- [GUIDE.md](GUIDE.md) — KPI definitions, soil-score scales, sections, flags, determinism, troubleshooting.
 - [PROVENANCE.md](PROVENANCE.md) — sources, licences, and policy.
 - [AGENTS.md](AGENTS.md) — local editing rules for this subskill.
 

@@ -13,6 +13,26 @@ and how is it doing?" — in a single page: field count, acreage, average NDVI,
 average rainfall, a soil health score, and sustainability indicators. It is the
 dashboard-companion to the per-topic EDA pages, not a replacement for them.
 
+## Sections
+
+Both surfaces group every panel under five named sections, in this order, with the
+closing Key findings narrative last:
+
+| # | Section | Panels |
+| --- | --- | --- |
+| 1 | **KPI** | Six KPI cards; fields, acreage, NDVI, and rainfall by grower; soil health score and sub-scores; three sustainability panels |
+| 2 | **Exploratory Visualizations** | Soil pH distribution; NDVI distribution by field; environmental correlations; field ranking |
+| 3 | **Geospatial Analysis** | Field map — data coverage; soil health & texture; vegetation & environmental stress |
+| 4 | **Weather Health** | Rainfall trends; climate anomalies; temperature & GDD; seasonal variability; conditions vs crop outcome |
+| 5 | **Soil Health** | Metric definitions; five-metric scorecard; crop-stress breakdown; conservation & variability |
+| 6 | **Key findings** | The closing data-derived narrative |
+
+The grouping is presentational — it makes the existing panel families explicit and
+does not change any figure or its inputs. The static page renders each section as
+`<section class="section">` with an `<h2 class="section-title">`; the Dash app
+renders the same sections from its `SECTIONS` list, with the KPI cards inside the
+KPI section.
+
 ## KPIs
 
 | KPI | Definition | Coverage |
@@ -205,7 +225,7 @@ ${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/farm-kpi-dashboard/output/<run-name
 
 | Artifact | Kind | Story |
 | --- | --- | --- |
-| `farm_kpi_dashboard.html` | page | Interactive KPI dashboard: headline KPIs, a soil health section, exploratory panels, a weather analysis section, and two geospatial maps. |
+| `farm_kpi_dashboard.html` | page | Interactive KPI dashboard grouped into five named sections (KPI, Exploratory Visualizations, Geospatial Analysis, Weather Health, Soil Health) plus a closing Key findings narrative. |
 | `farm_kpi_metrics.json` | table | Computed KPI values, per grower and overall, with the soil-score and soil-metric scales, coverage, and per-field values, and weather-analysis context. |
 | `manifest.json` | manifest | Parameters, inputs, artifacts, KPI headline, caveats. |
 
@@ -288,7 +308,7 @@ A repeated run with identical inputs produces byte-identical output.
 ## See Also
 
 - [SKILL.md](SKILL.md) — routing entrypoint.
-- [GUIDE.md](GUIDE.md) — KPI definitions, panels, determinism, troubleshooting.
+- [GUIDE.md](GUIDE.md) — KPI definitions, sections, determinism, troubleshooting.
 - [INDEX.md](INDEX.md) — file-level navigation.
 - [PROVENANCE.md](PROVENANCE.md) — sources, licences, and policy.
 - [../plotly-interactive-dashboard/README.md](../plotly-interactive-dashboard/README.md) — the per-dashboard interactive companion.

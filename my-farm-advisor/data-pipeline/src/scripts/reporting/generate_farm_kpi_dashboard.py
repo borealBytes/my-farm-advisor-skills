@@ -6,6 +6,11 @@ outputs up into headline KPIs and per-grower breakdowns. It reads data the
 pipeline has already written and draws it; it downloads nothing and re-computes
 no upstream product.
 
+The panels are grouped under five named sections, in order - KPI, Exploratory
+Visualizations, Geospatial Analysis, Weather Health, Soil Health - with the
+closing Key findings narrative last. The grouping is presentational: it makes the
+existing panel families explicit and does not change any figure or its inputs.
+
 KPIs:
 
   * Total field count and total acreage - from the field EDA metrics.
@@ -195,7 +200,7 @@ def _findings_block(sections: list[dict]) -> str:
         items = "".join(f"<li>{bullet}</li>" for bullet in section["bullets"])
         parts.append(f"<h3>{section['title']}</h3><ul>{items}</ul>")
     return (
-        '<section class="panel wide"><h2>Key findings</h2>'
+        '<section class="panel wide">'
         '<p class="note">What the panels above show: the patterns and trends, the '
         'healthiest and most at-risk fields, how conditions vary, what decisions they '
         'inform, and which variables matter most. Derived from the same data as the '
@@ -204,7 +209,19 @@ def _findings_block(sections: list[dict]) -> str:
     )
 
 
-def _page(kpis: dict, blocks: list[str], footer: str) -> str:
+def _page(kpis: dict, sections: list[dict], footer: str) -> str:
+    rendered = []
+    for section in sections:
+        parts = [
+            '<section class="section">',
+            f'<h2 class="section-title">{section["title"]}</h2>',
+        ]
+        if section.get("cards"):
+            parts.append(_kpi_cards(kpis))
+        parts.append(f'<div class="grid">{"".join(section["panels"])}</div>')
+        parts.append('</section>')
+        rendered.append("".join(parts))
+    body = "\n  ".join(rendered)
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -222,7 +239,10 @@ def _page(kpis: dict, blocks: list[str], footer: str) -> str:
     border:1px solid var(--line); border-radius:999px; padding:5px 12px; margin-bottom:14px; }}
   h1 {{ font-size:28px; margin:0 0 8px; letter-spacing:-.02em; }}
   p.lede {{ color:var(--muted); margin:0; max-width:82ch; }}
-  .kpis {{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:20px 0; }}
+  .section {{ margin:30px 0 0; }}
+  .section-title {{ font-size:19px; margin:0 0 12px; letter-spacing:-.01em;
+    border-bottom:1px solid var(--line); padding-bottom:8px; }}
+  .kpis {{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:0 0 14px; }}
   .kpi {{ background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }}
   .kpi-label {{ display:block; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }}
   .kpi-value {{ display:block; font-size:30px; font-weight:700; margin:6px 0 2px; letter-spacing:-.02em; }}
@@ -250,10 +270,7 @@ def _page(kpis: dict, blocks: list[str], footer: str) -> str:
       field count, acreage, average NDVI and rainfall, a soil health score, and
       sustainability indicators. Each KPI carries its own data coverage.</p>
   </header>
-  {_kpi_cards(kpis)}
-  <div class="grid">
-    {''.join(blocks)}
-  </div>
+  {body}
   <footer>{footer}</footer>
 </div>
 </body>
@@ -269,149 +286,166 @@ def build_dashboard(kpis: dict, fields, soil, pheno, series, weather, boundaries
     if soil_metrics is None:
         soil_metrics = soil_metric_table(fields, soil, series)
 
-    blocks = [
+    seasonal = weather_seasonal_table(weather)
+    outcome = weather_outcome_table(series, seasonal)
+
+    kpi_panels = [
         _panel("Fields by grower", "Field count for each grower.",
                _fig_fields_acreage(kpis), "kpi_fields"),
         _panel("Acreage by grower", "Total field acreage per grower.",
                _fig_acreage(kpis), "kpi_acreage"),
+        _panel(
+            "Average NDVI by grower",
+            "Mean of cloud-screened scene NDVI (bars) with the mean peak NDVI (diamonds). "
+            "Only fields with downloaded scenes are covered.",
+            _fig_ndvi(kpis), "kpi_ndvi"),
+        _panel(
+            "Average rainfall by grower",
+            "Seasonal (Apr–Sep) and annual precipitation, per-field NASA POWER means.",
+            _fig_rainfall(kpis), "kpi_rain"),
+        _panel(
+            "Soil health score by field",
+            "Heuristic composite (/100) of organic matter, pH, CEC, available water, and erosion risk.",
+            _fig_soil_health_by_field(kpis), "kpi_soil"),
+        _panel(
+            "Soil health sub-scores by grower",
+            "Component sub-scores averaged per grower; only growers with soil data appear.",
+            _fig_soil_radar(kpis), "kpi_soil_radar"),
+        _panel(
+            "Sustainability — rotation",
+            "Rotation diversity (Shannon vs ln 5) and corn–soy balance (100 = even split).",
+            _fig_sustainability_rotation(kpis), "kpi_sust_rot"),
+        _panel(
+            "Sustainability — soil quality",
+            "Soil quality indicators per grower; only growers with soil data appear.",
+            _fig_sustainability_soil(kpis), "kpi_sust_soil"),
+        _panel(
+            "Sustainability — water vs heat",
+            "Seasonal rainfall against accumulated heat (GDD) for every field.",
+            _fig_water_heat(fields, growers), "kpi_water_heat"),
     ]
-    blocks.append(_panel(
-        "Average NDVI by grower",
-        "Mean of cloud-screened scene NDVI (bars) with the mean peak NDVI (diamonds). "
-        "Only fields with downloaded scenes are covered.",
-        _fig_ndvi(kpis), "kpi_ndvi"))
-    blocks.append(_panel(
-        "Average rainfall by grower",
-        "Seasonal (Apr–Sep) and annual precipitation, per-field NASA POWER means.",
-        _fig_rainfall(kpis), "kpi_rain"))
-    blocks.append(_panel(
-        "Soil health score by field",
-        "Heuristic composite (/100) of organic matter, pH, CEC, available water, and erosion risk.",
-        _fig_soil_health_by_field(kpis), "kpi_soil"))
-    blocks.append(_panel(
-        "Soil health sub-scores by grower",
-        "Component sub-scores averaged per grower; only growers with soil data appear.",
-        _fig_soil_radar(kpis), "kpi_soil_radar"))
-    blocks.append(_panel(
-        "Sustainability — rotation",
-        "Rotation diversity (Shannon vs ln 5) and corn–soy balance (100 = even split).",
-        _fig_sustainability_rotation(kpis), "kpi_sust_rot"))
-    blocks.append(_panel(
-        "Sustainability — soil quality",
-        "Soil quality indicators per grower; only growers with soil data appear.",
-        _fig_sustainability_soil(kpis), "kpi_sust_soil"))
-    blocks.append(_panel(
-        "Sustainability — water vs heat",
-        "Seasonal rainfall against accumulated heat (GDD) for every field.",
-        _fig_water_heat(fields, growers), "kpi_water_heat"))
-    blocks.append(_panel(
-        "Soil health — metric definitions",
-        "How each of the five soil-health metrics is built, what it represents, its "
-        "scale and direction, and how many fields it covers. All are documented "
-        "heuristics over the pipeline's SSURGO and field outputs.",
-        _fig_soil_metric_definitions(soil_metrics), "kpi_soil_defs", wide=True))
-    blocks.append(_panel(
-        "Soil health — five-metric scorecard",
-        "Six fields with SSURGO soil × five metrics. Colour is a common concern scale "
-        "(0 = best, 100 = most concern) so higher-is-better and higher-is-worse metrics "
-        "share one ramp; the cell text is the metric's own score and hover shows its "
-        "components.",
-        _fig_soil_scorecard(soil_metrics), "kpi_soil_scorecard", wide=True))
-    blocks.append(_panel(
-        "Soil health — crop stress breakdown",
-        "The four components that compose the Crop Stress Indicator for the six soil "
-        "fields; each contributes a quarter of the mean, so the stack top is the "
-        "indicator. Environmental pressure only — not pest, disease, or nutrient stress.",
-        _fig_soil_stress_breakdown(soil_metrics), "kpi_soil_stress"))
-    blocks.append(_panel(
-        "Soil health — conservation & variability",
-        "Conservation Priority (higher = more need) and Field Variability (higher = more "
-        "heterogeneous) for the six soil fields; hover shows the components and the "
-        "SSURGO map-unit spread.",
-        _fig_soil_conservation_variability(soil_metrics), "kpi_soil_consvar"))
-    blocks.append(_panel(
-        "Soil pH distribution",
-        "Distribution of topsoil pH across the fields with SSURGO soil data; the shaded "
-        "band marks the 6.5–7.0 ideal range. Only fields with soil are covered.",
-        _fig_soil_ph_distribution(kpis), "kpi_ph_dist"))
-    blocks.append(_panel(
-        "NDVI distribution by field",
-        "Per-scene NDVI for every field with downloaded scenes (all years pooled here; "
-        "the live app narrows this to one year). Only fields with scenes are covered.",
-        _fig_ndvi_by_field(series), "kpi_ndvi_fields"))
-    blocks.append(_panel(
-        "Environmental correlations",
-        "Pearson correlation among field environmental variables, computed on the "
-        "complete-case fields. Small sample — read as exploratory.",
-        _fig_env_correlation(fields, soil, pheno, series), "kpi_env_corr"))
-    blocks.append(_panel(
-        "Field ranking — seasonal rainfall",
-        "Fields ranked by seasonal (Apr–Sep) rainfall; all fields with weather. The live "
-        "app can rank by NDVI, soil health, or acreage instead.",
-        _fig_field_ranking(fields, kpis["soil_scored"], series, "rainfall_seasonal"),
-        "kpi_rank"))
 
-    seasonal = weather_seasonal_table(weather)
-    outcome = weather_outcome_table(series, seasonal)
-    blocks.append(_panel(
-        "Weather — rainfall trends",
-        "Monthly rainfall by year, averaged over the fields with weather (NASA POWER "
-        "daily means); the shaded band is the Apr–Sep growing season and the dashed line "
-        "is the five-year monthly mean. A multi-year trend that ignores the year selector.",
-        _fig_weather_rainfall(weather), "kpi_weather_rain"))
-    blocks.append(_panel(
-        "Weather — climate anomalies",
-        "Year × month precipitation and temperature anomalies against the 2021–2025 "
-        "monthly record. This is a short-baseline deviation, not a 30-year climate norm; "
-        "brown/green flags dry/wet months, blue/red cool/warm ones.",
-        _fig_weather_anomalies(weather), "kpi_weather_anomaly"))
-    blocks.append(_panel(
-        "Weather — temperature & growing degree days",
-        "Left: monthly mean temperature with the min–max range. Right: cumulative GDD "
-        "(mean method, base 10 °C) by year over the Apr–Sep growing season, with the "
-        "season mean marked. GDD accumulation tracks crop development pace.",
-        _fig_weather_temp_gdd(weather), "kpi_weather_gdd"))
-    blocks.append(_panel(
-        "Weather — seasonal variability",
-        "Seasonal (Apr–Sep) rainfall and GDD for every field-year, grouped by year. "
-        "Each point is one field in one year (30 fields × 5 years); spread within and "
-        "across years is production risk, and 2023 shows the dry/hot combination.",
-        _fig_weather_variability(seasonal), "kpi_weather_var"))
-    blocks.append(_panel(
-        "Weather — conditions vs crop outcome",
-        "Mean NDVI against seasonal rainfall and GDD for the matched field-years "
-        "(six fields × five years, n = 30) with a linear fit. This is an exploratory "
-        "link between environmental conditions and vegetation vigour, not a yield model.",
-        _fig_weather_outcome(outcome), "kpi_weather_outcome"))
+    exploratory_panels = [
+        _panel(
+            "Soil pH distribution",
+            "Distribution of topsoil pH across the fields with SSURGO soil data; the shaded "
+            "band marks the 6.5–7.0 ideal range. Only fields with soil are covered.",
+            _fig_soil_ph_distribution(kpis), "kpi_ph_dist"),
+        _panel(
+            "NDVI distribution by field",
+            "Per-scene NDVI for every field with downloaded scenes (all years pooled here; "
+            "the live app narrows this to one year). Only fields with scenes are covered.",
+            _fig_ndvi_by_field(series), "kpi_ndvi_fields"),
+        _panel(
+            "Environmental correlations",
+            "Pearson correlation among field environmental variables, computed on the "
+            "complete-case fields. Small sample — read as exploratory.",
+            _fig_env_correlation(fields, soil, pheno, series), "kpi_env_corr"),
+        _panel(
+            "Field ranking — seasonal rainfall",
+            "Fields ranked by seasonal (Apr–Sep) rainfall; all fields with weather. The live "
+            "app can rank by NDVI, soil health, or acreage instead.",
+            _fig_field_ranking(fields, kpis["soil_scored"], series, "rainfall_seasonal"),
+            "kpi_rank"),
+    ]
 
-    blocks.append(
+    geospatial_panels = [
         '<section class="panel wide"><h2>Field map — data coverage</h2>'
         '<p class="note">Field centroids colored by grower; hover shows which layers '
         'are available. Schematic, not a tiled basemap.</p>'
         + _fig_div(_fig_map(fields, growers, soil_fields, ndvi_fields), "kpi_map")
-        + '</section>'
-    )
-    blocks.append(_panel(
-        "Geospatial — soil health & texture",
-        "Field polygons filled by soil health score, with dominant soil, drainage class, "
-        "and texture (clay/sand) in hover. Filled fields are the six with SSURGO soil; "
-        "the rest are outlined. Schematic map, no basemap tiles.",
-        _fig_soil_map(fields, soil, boundaries), "kpi_soil_map"))
-    blocks.append(_panel(
-        "Geospatial — vegetation & environmental stress",
-        "Field polygons filled by a documented environmental-stress score (water, heat, "
-        "erosion, vegetation), with NDVI-variability markers for the six fields with "
-        "scenes. Stress is relative and exploratory; schematic map, no basemap tiles.",
-        _fig_stress_map(fields, soil, series, boundaries), "kpi_stress_map"))
+        + '</section>',
+        _panel(
+            "Geospatial — soil health & texture",
+            "Field polygons filled by soil health score, with dominant soil, drainage class, "
+            "and texture (clay/sand) in hover. Filled fields are the six with SSURGO soil; "
+            "the rest are outlined. Schematic map, no basemap tiles.",
+            _fig_soil_map(fields, soil, boundaries), "kpi_soil_map"),
+        _panel(
+            "Geospatial — vegetation & environmental stress",
+            "Field polygons filled by a documented environmental-stress score (water, heat, "
+            "erosion, vegetation), with NDVI-variability markers for the six fields with "
+            "scenes. Stress is relative and exploratory; schematic map, no basemap tiles.",
+            _fig_stress_map(fields, soil, series, boundaries), "kpi_stress_map"),
+    ]
 
-    blocks.append(_findings_block(
-        key_findings(kpis, soil, soil_metrics, weather)))
+    weather_panels = [
+        _panel(
+            "Weather — rainfall trends",
+            "Monthly rainfall by year, averaged over the fields with weather (NASA POWER "
+            "daily means); the shaded band is the Apr–Sep growing season and the dashed line "
+            "is the five-year monthly mean. A multi-year trend that ignores the year selector.",
+            _fig_weather_rainfall(weather), "kpi_weather_rain"),
+        _panel(
+            "Weather — climate anomalies",
+            "Year × month precipitation and temperature anomalies against the 2021–2025 "
+            "monthly record. This is a short-baseline deviation, not a 30-year climate norm; "
+            "brown/green flags dry/wet months, blue/red cool/warm ones.",
+            _fig_weather_anomalies(weather), "kpi_weather_anomaly"),
+        _panel(
+            "Weather — temperature & growing degree days",
+            "Left: monthly mean temperature with the min–max range. Right: cumulative GDD "
+            "(mean method, base 10 °C) by year over the Apr–Sep growing season, with the "
+            "season mean marked. GDD accumulation tracks crop development pace.",
+            _fig_weather_temp_gdd(weather), "kpi_weather_gdd"),
+        _panel(
+            "Weather — seasonal variability",
+            "Seasonal (Apr–Sep) rainfall and GDD for every field-year, grouped by year. "
+            "Each point is one field in one year (30 fields × 5 years); spread within and "
+            "across years is production risk, and 2023 shows the dry/hot combination.",
+            _fig_weather_variability(seasonal), "kpi_weather_var"),
+        _panel(
+            "Weather — conditions vs crop outcome",
+            "Mean NDVI against seasonal rainfall and GDD for the matched field-years "
+            "(six fields × five years, n = 30) with a linear fit. This is an exploratory "
+            "link between environmental conditions and vegetation vigour, not a yield model.",
+            _fig_weather_outcome(outcome), "kpi_weather_outcome"),
+    ]
+
+    soil_panels = [
+        _panel(
+            "Soil health — metric definitions",
+            "How each of the five soil-health metrics is built, what it represents, its "
+            "scale and direction, and how many fields it covers. All are documented "
+            "heuristics over the pipeline's SSURGO and field outputs.",
+            _fig_soil_metric_definitions(soil_metrics), "kpi_soil_defs", wide=True),
+        _panel(
+            "Soil health — five-metric scorecard",
+            "Six fields with SSURGO soil × five metrics. Colour is a common concern scale "
+            "(0 = best, 100 = most concern) so higher-is-better and higher-is-worse metrics "
+            "share one ramp; the cell text is the metric's own score and hover shows its "
+            "components.",
+            _fig_soil_scorecard(soil_metrics), "kpi_soil_scorecard", wide=True),
+        _panel(
+            "Soil health — crop stress breakdown",
+            "The four components that compose the Crop Stress Indicator for the six soil "
+            "fields; each contributes a quarter of the mean, so the stack top is the "
+            "indicator. Environmental pressure only — not pest, disease, or nutrient stress.",
+            _fig_soil_stress_breakdown(soil_metrics), "kpi_soil_stress"),
+        _panel(
+            "Soil health — conservation & variability",
+            "Conservation Priority (higher = more need) and Field Variability (higher = more "
+            "heterogeneous) for the six soil fields; hover shows the components and the "
+            "SSURGO map-unit spread.",
+            _fig_soil_conservation_variability(soil_metrics), "kpi_soil_consvar"),
+    ]
+
+    findings_panel = _findings_block(key_findings(kpis, soil, soil_metrics, weather))
+
+    sections = [
+        {"title": "KPI", "cards": True, "panels": kpi_panels},
+        {"title": "Exploratory Visualizations", "panels": exploratory_panels},
+        {"title": "Geospatial Analysis", "panels": geospatial_panels},
+        {"title": "Weather Health", "panels": weather_panels},
+        {"title": "Soil Health", "panels": soil_panels},
+        {"title": "Key findings", "panels": [findings_panel] if findings_panel else []},
+    ]
 
     footer = (
         f"{kpis['overall']['fields']} fields · {kpis['overall']['growers']} growers · "
         "generated by <code>generate_farm_kpi_dashboard.py</code> · runtime artifact, not committed."
     )
-    return _page(kpis, blocks, footer)
+    return _page(kpis, sections, footer)
 
 
 # --------------------------------------------------------------------------- #
@@ -526,7 +560,7 @@ def main(argv: list[str] | None = None) -> int:
 
     artifacts = [
         {"file": "farm_kpi_dashboard.html", "kind": "page",
-         "story": "Interactive KPI dashboard: field count, acreage, NDVI, rainfall, soil health, sustainability, exploratory panels (pH distribution, NDVI by field, correlations, ranking), a soil health section (metric definitions, five-metric scorecard, crop-stress breakdown, conservation/variability), a weather analysis section (rainfall trends, climate anomalies, temperature/GDD, seasonal variability, weather-to-NDVI outcome), and two geospatial maps (soil health/texture; NDVI variability/environmental stress)."},
+         "story": "Interactive KPI dashboard grouped into five named sections (KPI, Exploratory Visualizations, Geospatial Analysis, Weather Health, Soil Health) plus a closing Key findings narrative. KPI covers field count, acreage, NDVI, rainfall, soil health, and sustainability; Exploratory covers pH distribution, NDVI by field, correlations, and ranking; Geospatial covers the soil-health/texture and NDVI-variability/environmental-stress maps; Weather Health covers rainfall trends, climate anomalies, temperature/GDD, seasonal variability, and the weather-to-NDVI outcome; Soil Health covers metric definitions, the five-metric scorecard, the crop-stress breakdown, and conservation/variability; Key findings reports the data-derived narrative."},
         {"file": "farm_kpi_metrics.json", "kind": "table",
          "story": "Computed KPI values, per grower and overall, with the soil-score and soil-metric scales, soil-metric coverage and per-field values, and weather-analysis context."},
     ]

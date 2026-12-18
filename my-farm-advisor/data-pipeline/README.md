@@ -66,6 +66,13 @@ variability/environmental stress) — renders from the same
 archive with `scripts/reporting/generate_farm_kpi_dashboard.py`; see the
 [farm-kpi-dashboard](../eda/farm-kpi-dashboard/SKILL.md) subskill.
 
+The grower KPI dashboard — the same roll-up scoped to one grower across all of its
+fields, with the same five named sections plus the closing Key findings narrative
+— renders from the same archive with
+`scripts/reporting/generate_grower_kpi_dashboard.py --grower <slug>`; see the
+[grower-kpi-dashboard](../eda/grower-kpi-dashboard/SKILL.md) subskill. It shares
+the KPI math, figures, and page builder with the all-growers dashboard.
+
 An opt-in live version of the same KPI dashboard — a local Plotly Dash server
 with grower, year, and ranking-metric filters — runs from the same archive with
 `scripts/reporting/farm_kpi_dash_app.py`. It is local/dev only (binds

@@ -241,6 +241,24 @@ export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
   --share-dir "${DATA_PIPELINE_DATA_ROOT}/dashboard-share/interactive"
 ```
 
+Generate the grower KPI dashboard — the same roll-up scoped to one grower across
+all of its fields, with the same five named sections plus the closing Key findings
+narrative (see the
+[grower-kpi-dashboard](../eda/grower-kpi-dashboard/SKILL.md) subskill). It reads
+the same field-EDA and phenology CSVs plus the per-field SSURGO summaries, daily
+weather, and field boundaries, so run those generators first. `--grower` is
+required; run it once per grower. It shares the KPI math, figures, and page
+builder with the all-growers dashboard:
+
+```bash
+export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
+"${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python" \
+  "${DATA_PIPELINE_DATA_ROOT}/data-pipeline/src/scripts/reporting/generate_grower_kpi_dashboard.py" \
+  --grower ia-grower \
+  --run-name assignment-3 \
+  --share-dir "${DATA_PIPELINE_DATA_ROOT}/dashboard-share/interactive"
+```
+
 Run the opt-in live farm KPI dashboard app — a local Plotly Dash server with
 grower, year, and ranking-metric filters over the same KPIs (see the
 [farm-kpi-dashboard](../eda/farm-kpi-dashboard/SKILL.md) subskill). It loads the

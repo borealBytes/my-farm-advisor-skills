@@ -225,6 +225,7 @@ and soil KPIs are reported as missing rather than dropped.
 
 ## Related
 
+- [../grower-kpi-dashboard/SKILL.md](../grower-kpi-dashboard/SKILL.md) — the grower-scoped companion that renders the same panels for one grower.
 - [../INDEX.md](../INDEX.md) — EDA subtree index.
 - [../plotly-interactive-dashboard/SKILL.md](../plotly-interactive-dashboard/SKILL.md) — the interactive companion to the individual EDA dashboards.
 - [../field-eda/SKILL.md](../field-eda/SKILL.md) — the boundary/CDL/weather EDA the field-count and rainfall KPIs read.

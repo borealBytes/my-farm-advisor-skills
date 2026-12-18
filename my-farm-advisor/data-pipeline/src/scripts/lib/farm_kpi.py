@@ -449,6 +449,34 @@ def _grower_order(fields: pd.DataFrame) -> list[str]:
     return sorted(str(g) for g in fields["grower_slug"].dropna().unique())
 
 
+def filter_frames_to_grower(frames: dict, grower: str) -> dict:
+    """Scope loaded frames to a single grower's fields.
+
+    ``frames`` is the dict returned by the ``_load_*`` helpers (keys: ``fields``,
+    ``soil``, ``pheno``, ``series``, ``weather``, ``boundaries``). Every frame is
+    filtered to ``grower`` so the figures, KPI cards, and Key findings describe
+    only that grower. The input frames are not modified.
+    """
+    fields = frames["fields"]
+    fields = fields[fields["grower_slug"] == grower].reset_index(drop=True)
+
+    def _by_grower(frame: pd.DataFrame, column: str) -> pd.DataFrame:
+        if frame.empty or column not in frame.columns:
+            return frame
+        return frame[frame[column] == grower].reset_index(drop=True)
+
+    boundaries = {fid: b for fid, b in frames["boundaries"].items()
+                  if b.get("grower") == grower}
+    return {
+        "fields": fields,
+        "soil": _by_grower(frames["soil"], "grower_slug"),
+        "pheno": _by_grower(frames["pheno"], "grower"),
+        "series": _by_grower(frames["series"], "grower"),
+        "weather": _by_grower(frames["weather"], "grower_slug"),
+        "boundaries": boundaries,
+    }
+
+
 def compute_kpis(fields: pd.DataFrame, soil: pd.DataFrame,
                  pheno: pd.DataFrame, series: pd.DataFrame) -> dict:
     growers = _grower_order(fields)

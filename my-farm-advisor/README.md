@@ -346,6 +346,62 @@ This skill is the main farm-specific intelligence layer. The rest of the reposit
 - Sentinel-2 workflows: [`imagery/sentinel2-imagery/GUIDE.md`](imagery/sentinel2-imagery/GUIDE.md)
 - Weather workflows: [`weather/nasa-power-weather/GUIDE.md`](weather/nasa-power-weather/GUIDE.md)
 
+## Run the KPI dashboards
+
+The EDA subtree ships two interactive Plotly KPI dashboards: an all-growers
+roll-up and a grower-scoped companion. Both read the field EDA, NDVI phenology,
+SSURGO soil, daily-weather, and field-boundary outputs the pipeline already wrote
+— they download nothing and re-run no upstream product.
+
+Prerequisites:
+
+- `DATA_PIPELINE_DATA_ROOT` set to an absolute runtime root outside this checkout.
+- The runtime installed and refreshed: `cd data-pipeline && ./scripts/install.sh`.
+- Dependencies installed from [`data-pipeline/requirements.txt`](data-pipeline/requirements.txt)
+  (`plotly>=5.20` for both pages; `dash>=2.17` for the optional live app). The
+  installer creates the runtime venv and installs these by default; pass
+  `--no-install-deps` only when the venv already has them.
+- The static `field-eda` and `ndvi-phenology-eda` generators run first, so their
+  `field_metrics.csv`, `seasonal_series.csv`, and `field_phenology_metrics.csv`
+  exist under the runtime `eda/` tree.
+
+All-growers dashboard:
+
+```bash
+export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
+"${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python" \
+  "${DATA_PIPELINE_DATA_ROOT}/data-pipeline/src/scripts/reporting/generate_farm_kpi_dashboard.py" \
+  --run-name assignment-3 \
+  --share-dir "${DATA_PIPELINE_DATA_ROOT}/dashboard-share/interactive"
+```
+
+Grower dashboard (one page per grower; `--grower` is required):
+
+```bash
+export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
+"${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python" \
+  "${DATA_PIPELINE_DATA_ROOT}/data-pipeline/src/scripts/reporting/generate_grower_kpi_dashboard.py" \
+  --grower ia-grower --run-name assignment-3 \
+  --share-dir "${DATA_PIPELINE_DATA_ROOT}/dashboard-share/interactive"
+```
+
+Outputs (runtime artifacts; never committed):
+
+- All-growers: `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/farm-kpi-dashboard/output/<run-name>/`
+- Grower: `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/grower-kpi-dashboard/output/<grower>/<run-name>/`
+
+Optional live app (local/dev only; binds `127.0.0.1`, no auth):
+
+```bash
+"${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python" \
+  "${DATA_PIPELINE_DATA_ROOT}/data-pipeline/src/scripts/reporting/farm_kpi_dash_app.py" \
+  --host 127.0.0.1 --port 8050
+```
+
+See [`eda/farm-kpi-dashboard/README.md`](eda/farm-kpi-dashboard/README.md) and
+[`eda/grower-kpi-dashboard/README.md`](eda/grower-kpi-dashboard/README.md) for the
+full flags, KPI definitions, and verification steps.
+
 ## Data and Runtime Notes
 
 - This skill suite ships large supporting examples and shared data assets.

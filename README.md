@@ -534,7 +534,7 @@ geneticist — gets both without us choosing their agent harness for them.
 
 ```text
 my-farm-advisor-skills/
-├── README.md, AGENTS.md, ASSET_POLICY.md, CONTRIBUTING.md
+├── README.md, AGENTS.md, ASSET_POLICY.md, CONTRIBUTING.md, AI_USAGE.md
 ├── scripts/validate.sh
 ├── my-farm-advisor/                 # SKILL.md, INDEX.md, AGENTS.md, workflow areas,
 │                                    # data-pipeline (ingest scripts + example fixtures)
@@ -551,6 +551,7 @@ my-farm-advisor-skills/
 | Route a QTL request | [`my-farm-qtl-analysis/SKILL.md`](my-farm-qtl-analysis/SKILL.md) | `./scripts/validate.sh` |
 | Add/refresh an example figure | The example's own README | Render, inspect, commit to `examples/**/output/` |
 | Change catalog structure | Root [`AGENTS.md`](AGENTS.md) | `bash -n scripts/validate.sh && ./scripts/validate.sh` |
+| Understand how AI tools were used | [`AI_USAGE.md`](AI_USAGE.md) | — |
 | Update docs with a feature change | [`CONTRIBUTING.md`](CONTRIBUTING.md) (doc-sync rule) | `./scripts/validate.sh` |
 
 Keep edits focused, keep operational data in the runtime root, and route

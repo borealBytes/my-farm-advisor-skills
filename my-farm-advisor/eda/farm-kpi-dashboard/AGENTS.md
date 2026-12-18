@@ -148,6 +148,7 @@ shared caveats with the page.
 - `python3 -m py_compile data-pipeline/src/scripts/lib/farm_kpi_page.py`
 - A runtime run that produces the HTML page, `farm_kpi_metrics.json`, and `manifest.json`.
 - A repeat run compared by SHA-256 for determinism.
+- The shared smoke test, run with the runtime venv: `"${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python" "${DATA_PIPELINE_DATA_ROOT}/data-pipeline/src/scripts/tests/smoke_kpi_dashboard.py"` (checks the caption helper and, when the runtime EDA inputs exist, that the full page builds with the five captions, 26 figures, and a byte-identical rebuild).
 - A Dash smoke check: start the app on `127.0.0.1`, confirm `GET /` returns 200, and exercise the single callback (28 outputs: the cards, the findings body, and 26 figures).
 - `./scripts/validate.sh` from the repository root after documentation changes.
 

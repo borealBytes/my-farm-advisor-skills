@@ -75,6 +75,16 @@ does not change any figure or its inputs. The static page renders each section a
 the Dash app renders the same sections from its `SECTIONS` list, with the KPI
 cards inside the KPI section.
 
+### In-chart captions
+
+Five of the most essential figures carry a short italic caption **inside** the
+chart — below the axes, in the bottom margin — so the takeaway travels with the
+figure on both surfaces: the Sustainability Index by field, Sustainability — water
+vs heat, the Geospatial sustainability/soil map, the Soil Health five-metric
+scorecard, and Weather — seasonal variability. One shared `_caption()` helper in
+`farm_kpi.py` stamps them; they reserve a little bottom margin but are text-only,
+so no trace, axis, or data changes and the page stays deterministic.
+
 ### KPI
 
 The KPI section opens with the six-card sustainability scorecard, then:

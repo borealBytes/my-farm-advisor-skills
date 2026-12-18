@@ -97,6 +97,7 @@ the page.
 - `python3 -m py_compile data-pipeline/src/scripts/lib/farm_kpi_page.py`
 - A runtime run per grower that produces the HTML page, `grower_kpi_metrics.json`, and `manifest.json`.
 - A repeat run compared by SHA-256 for determinism.
+- The shared smoke test (see [`../farm-kpi-dashboard/AGENTS.md`](../farm-kpi-dashboard/AGENTS.md)), run with the runtime venv, covers the shared caption helper and the all-growers page.
 - After any change to the shared lib, re-run the all-growers generator and every
   grower generator; the shared change moves both pages together, so record the new
   all-growers and per-grower page hashes rather than expecting the old ones.

@@ -56,8 +56,10 @@ with the closing Key findings narrative last:
 | 6 | **Key findings** | The closing data-derived narrative block |
 
 See [`../farm-kpi-dashboard/GUIDE.md`](../farm-kpi-dashboard/GUIDE.md) for what each
-panel shows, the five soil-health metric definitions, and the sustainability index
-and scales.
+panel shows, the five soil-health metric definitions, the sustainability index
+and scales, and the five in-chart captions (index, water vs heat, the
+sustainability/soil map, the soil scorecard, and seasonal variability) that the
+shared `_caption()` helper stamps onto both pages.
 
 ## Flags
 

@@ -298,6 +298,55 @@ def _fig_div(fig: go.Figure, div_id: str) -> str:
     )
 
 
+CAPTION_FONT = dict(size=11, color="#5f6f66", style="italic")
+
+
+def _caption(fig: go.Figure, text: str, *, bottom: int | None = None) -> go.Figure:
+    """Stamp a short, muted explanatory caption into the figure's bottom margin.
+
+    The caption is a paper-referenced annotation placed just below the plot area,
+    inside the figure, so it travels with the chart into the Dash app as well as
+    the static page. ``bottom`` grows the bottom margin to reserve room for the
+    caption (plus any x-axis title). The y offset is computed from the figure
+    height and margins so it sits in the margin band regardless of figure size.
+    This is text-only: it never adds or changes a trace, and it keeps runs
+    deterministic (no ids, no timestamps).
+    """
+    m = fig.layout.margin
+    l = m.l if m is not None and m.l is not None else 70
+    r = m.r if m is not None and m.r is not None else 30
+    t = m.t if m is not None and m.t is not None else 30
+    b = bottom if bottom is not None else (m.b if m is not None and m.b is not None else 50)
+    fig.update_layout(margin=dict(l=l, r=r, t=t, b=b))
+    height = fig.layout.height or 420
+    plot_h = max(float(height) - t - b, 1.0)
+    y = -((b - 18) / plot_h)  # just below the axes, inside the bottom margin
+    fig.add_annotation(
+        text=text, xref="paper", yref="paper", x=0.0, y=y,
+        xanchor="left", yanchor="middle", showarrow=False, align="left",
+        font=CAPTION_FONT,
+    )
+    return fig
+
+
+# In-chart captions for the most essential figures: one short takeaway each.
+CAPTION_SUST_INDEX = (
+    "Headline metric: the mean of the rotation, balance, climate, and soil levers."
+    "<br>Every field is scored; the lowest is at the bottom.")
+CAPTION_WATER_HEAT = (
+    "Dry and hot is upper-left: low rainfall, high heat."
+    "<br>These fields pull the climate balance lever down.")
+CAPTION_SOIL_MAP = (
+    "Greener fill = more sustainable. Hover any field for soil detail;"
+    "<br>only the six SSURGO fields carry it.")
+CAPTION_SCORECARD = (
+    "Yellow is low concern, red is high concern, so all five metrics share"
+    "<br>one 0–100 ramp even where higher is worse.")
+CAPTION_WEATHER_VAR = (
+    "Each dot is one field in one year. A tall column means weather risk"
+    "<br>is uneven across the operation that year.")
+
+
 # --------------------------------------------------------------------------- #
 # data loading
 # --------------------------------------------------------------------------- #
@@ -1025,11 +1074,11 @@ def _fig_sustainability_index(table: pd.DataFrame,
                   margin=dict(l=100, r=30, t=30, b=50))
     if table is None or table.empty or "sustainability" not in table.columns:
         fig.update_layout(height=360, **layout)
-        return fig
+        return _caption(fig, CAPTION_SUST_INDEX, bottom=78)
     t = table[table["sustainability"].notna()].copy()
     if t.empty:
         fig.update_layout(height=360, **layout)
-        return fig
+        return _caption(fig, CAPTION_SUST_INDEX, bottom=78)
     # Highest at top: plot ascending on a horizontal axis, Plotly stacks upward.
     t = t.sort_values(["sustainability", "field_id"])
 
@@ -1065,7 +1114,7 @@ def _fig_sustainability_index(table: pd.DataFrame,
                 hoverinfo="skip"))
     fig.update_layout(height=max(360, 18 * len(t) + 90), showlegend=True,
                       legend=dict(orientation="h", y=1.02, x=0), **layout)
-    return fig
+    return _caption(fig, CAPTION_SUST_INDEX, bottom=78)
 
 
 def _fig_water_heat(fields: pd.DataFrame, growers: list[str]) -> go.Figure:
@@ -1084,7 +1133,7 @@ def _fig_water_heat(fields: pd.DataFrame, growers: list[str]) -> go.Figure:
                       xaxis_title="Seasonal precip (mm)", yaxis_title="Seasonal GDD (°C·d)",
                       legend=dict(orientation="h", y=1.02, x=0),
                       margin=dict(l=60, r=20, t=30, b=50))
-    return fig
+    return _caption(fig, CAPTION_WATER_HEAT, bottom=78)
 
 
 def _fig_map(fields: pd.DataFrame, growers: list[str],
@@ -1718,7 +1767,7 @@ def _fig_weather_variability(seasonal: pd.DataFrame) -> go.Figure:
     fig.update_xaxes(title_text="Year", row=1, col=2)
     fig.update_layout(height=420, template="plotly_white", showlegend=False,
                       margin=dict(l=60, r=20, t=50, b=50))
-    return fig
+    return _caption(fig, CAPTION_WEATHER_VAR, bottom=80)
 
 
 def _fig_weather_outcome(outcome: pd.DataFrame) -> go.Figure:
@@ -2010,7 +2059,7 @@ def _fig_soil_scorecard(table: pd.DataFrame) -> go.Figure:
     fig.update_layout(height=420, template="plotly_white",
                       xaxis=dict(side="top"),
                       margin=dict(l=150, r=30, t=60, b=30))
-    return fig
+    return _caption(fig, CAPTION_SCORECARD, bottom=56)
 
 
 def _fig_soil_stress_breakdown(table: pd.DataFrame) -> go.Figure:
@@ -2383,7 +2432,7 @@ def _fig_soil_map(fields: pd.DataFrame, soil: pd.DataFrame,
         ))
 
     fig.add_trace(_centroid_labels(fields, boundaries, size=5, text=True))
-    return _style_geo(fig)
+    return _caption(_style_geo(fig), CAPTION_SOIL_MAP, bottom=48)
 
 
 def _fig_stress_map(fields: pd.DataFrame, soil: pd.DataFrame, series: pd.DataFrame,

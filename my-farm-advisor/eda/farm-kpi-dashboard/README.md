@@ -311,6 +311,10 @@ OUT="${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/farm-kpi-dashboard/output/assi
 ls -1 "$OUT" | wc -l                                       # 3 files
 grep -c 'Plotly.newPlot' "$OUT/farm_kpi_dashboard.html"    # figure count
 python3 -m json.tool "$OUT/manifest.json" >/dev/null && echo ok
+
+# Shared smoke test: caption helper + full page build (skips without runtime inputs)
+"${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python" \
+  "${DATA_PIPELINE_DATA_ROOT}/data-pipeline/src/scripts/tests/smoke_kpi_dashboard.py"
 ```
 
 A repeated run with identical inputs produces byte-identical output.

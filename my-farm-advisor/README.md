@@ -348,10 +348,12 @@ This skill is the main farm-specific intelligence layer. The rest of the reposit
 
 ## Run the KPI dashboards
 
-The EDA subtree ships two interactive Plotly KPI dashboards: an all-growers
-roll-up and a grower-scoped companion. Both read the field EDA, NDVI phenology,
-SSURGO soil, daily-weather, and field-boundary outputs the pipeline already wrote
-— they download nothing and re-run no upstream product.
+The EDA subtree ships two interactive Plotly sustainability dashboards: an
+all-growers roll-up and a grower-scoped companion. Both tell the same story — the
+Sustainability Index and its rotation, balance, climate, and soil levers, plus
+Conservation Priority — from the field EDA, NDVI phenology, SSURGO soil,
+daily-weather, and field-boundary outputs the pipeline already wrote. They
+download nothing and re-run no upstream product.
 
 Prerequisites:
 
@@ -400,7 +402,7 @@ Optional live app (local/dev only; binds `127.0.0.1`, no auth):
 
 See [`eda/farm-kpi-dashboard/README.md`](eda/farm-kpi-dashboard/README.md) and
 [`eda/grower-kpi-dashboard/README.md`](eda/grower-kpi-dashboard/README.md) for the
-full flags, KPI definitions, and verification steps.
+full flags, scorecard definitions, and verification steps.
 
 ## Data and Runtime Notes
 

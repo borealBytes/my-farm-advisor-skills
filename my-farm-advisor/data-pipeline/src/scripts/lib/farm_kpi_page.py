@@ -10,9 +10,8 @@ them into the self-contained HTML page plus the metrics JSON and manifest that
 sit beside it. Nothing here downloads data or writes on import: ``build_dashboard``
 returns an HTML string, and ``write_outputs`` writes the three runtime artifacts.
 
-The default ``title``/``heading``/``lede`` reproduce the all-growers page
-byte-for-byte, so the grower generator can override them without changing the
-existing output.
+The default ``title``/``heading``/``lede`` frame the all-growers page as a
+sustainability dashboard; the grower generator overrides them to name the grower.
 """
 
 from __future__ import annotations
@@ -55,6 +54,7 @@ try:  # Imported as a top-level module from scripts/lib on sys.path.
         _fig_soil_scorecard,
         _fig_soil_stress_breakdown,
         _fig_stress_map,
+        _fig_sustainability_index,
         _fig_sustainability_rotation,
         _fig_sustainability_soil,
         _fig_water_heat,
@@ -72,6 +72,7 @@ try:  # Imported as a top-level module from scripts/lib on sys.path.
         soil_metric_coverage,
         soil_metric_means,
         soil_metric_table,
+        sustainability_summary,
         weather_outcome_table,
         weather_seasonal_table,
     )
@@ -109,6 +110,7 @@ except ImportError:  # Imported as part of the scripts.lib package.
         _fig_soil_scorecard,
         _fig_soil_stress_breakdown,
         _fig_stress_map,
+        _fig_sustainability_index,
         _fig_sustainability_rotation,
         _fig_sustainability_soil,
         _fig_water_heat,
@@ -126,6 +128,7 @@ except ImportError:  # Imported as part of the scripts.lib package.
         soil_metric_coverage,
         soil_metric_means,
         soil_metric_table,
+        sustainability_summary,
         weather_outcome_table,
         weather_seasonal_table,
     )
@@ -133,13 +136,16 @@ except ImportError:  # Imported as part of the scripts.lib package.
 
 # Default page chrome. The values below reproduce the all-growers page exactly;
 # the grower generator overrides them to name the grower.
-DEFAULT_TITLE = "My Farm Advisor — Farm KPI dashboard"
-DEFAULT_HEADING = "Farm KPI dashboard"
+# Default page chrome. The grower generator overrides these to name the grower.
+DEFAULT_TITLE = "My Farm Advisor — Sustainability dashboard"
+DEFAULT_HEADING = "Sustainability dashboard"
 DEFAULT_KICKER = "Interactive · Plotly"
 DEFAULT_LEDE = (
-    "Headline farm KPIs rolled up from the My Farm Advisor EDA outputs:\n"
-    "      field count, acreage, average NDVI and rainfall, a soil health score, and\n"
-    "      sustainability indicators. Each KPI carries its own data coverage."
+    "How sustainable is this operation, what drives it, and where should we act?\n"
+    "      The Sustainability Index is a composite of four levers — rotation diversity,\n"
+    "      rotation balance, climate resilience, and soil health — and Conservation\n"
+    "      Priority flags where intervention earns the most. Each KPI carries its own\n"
+    "      data coverage."
 )
 DEFAULT_FOOTER_SOURCE = "generate_farm_kpi_dashboard.py"
 
@@ -149,20 +155,31 @@ DEFAULT_FOOTER_SOURCE = "generate_farm_kpi_dashboard.py"
 # --------------------------------------------------------------------------- #
 
 
-def _kpi_cards(kpis: dict) -> str:
-    """The six headline KPI cards, as one HTML section."""
+def _kpi_cards(kpis: dict, summary: dict | None = None) -> str:
+    """The six-card sustainability scorecard, as one HTML section.
+
+    ``summary`` comes from ``sustainability_summary`` so the cards match the
+    metrics JSON; the operation-context numbers (field count, acreage) move to
+    the KPI panels, and Coverage keeps the "KPIs do not share one population" note.
+    """
     o = kpis["overall"]
+    s = summary or {}
+    soil_fields = s.get("soil_fields")
+    if soil_fields is None:
+        soil_fields = o.get("soil_fields")
     cards = [
-        ("Total field count", _fmt(o["fields"]), f"{o['growers']} growers · boundaries + weather"),
-        ("Total acreage", f"{_fmt(o['acres'])} ac", f"{_fmt(o['hectares'])} ha · all fields"),
-        ("Average NDVI", _fmt(o["ndvi_scene_mean"], 3),
-         f"mean of scenes · {o['ndvi_field_years']} field-years / {o['ndvi_fields']} fields"),
-        ("Average rainfall", f"{_fmt(o['rainfall_seasonal_mm'])} mm",
-         f"Apr–Sep seasonal · {_fmt(o['rainfall_annual_mm'])} mm annual · all fields"),
-        ("Soil health score", _fmt(o["soil_health_mean"], 1),
-         f"heuristic composite (/100) · {o['soil_fields']} fields with soil"),
-        ("Sustainability", _fmt(o["rotation_shannon_mean"], 2),
-         "mean rotation diversity (Shannon) · see indicators"),
+        ("Sustainability Index", _fmt(s.get("sustainability"), 1),
+         "composite of rotation, climate, and soil levers · /100"),
+        ("Soil health score", _fmt(s.get("soil_health"), 1),
+         f"organic matter, pH, CEC, water, erosion · {_fmt(soil_fields)} fields with soil"),
+        ("Rotation diversity", _fmt(s.get("rotation_diversity"), 1),
+         "Shannon vs ln 5 · /100 · higher is a broader rotation"),
+        ("Conservation Priority", _fmt(s.get("conservation_priority"), 1),
+         "higher = more need · /100 · soil fields"),
+        ("Climate balance", _fmt(s.get("climate_balance"), 1),
+         "100 − mean water and heat stress · /100"),
+        ("Coverage", f"{_fmt(s.get('scored'))}/{_fmt(s.get('fields') or o['fields'])}",
+         f"fields scored · {o['growers']} growers · {_fmt(soil_fields)} with soil"),
     ]
     items = "\n".join(
         f'<div class="kpi"><span class="kpi-label">{label}</span>'
@@ -192,10 +209,10 @@ def _findings_block(sections: list[dict]) -> str:
         parts.append(f"<h3>{section['title']}</h3><ul>{items}</ul>")
     return (
         '<section class="panel wide">'
-        '<p class="note">What the panels above show: the patterns and trends, the '
-        'healthiest and most at-risk fields, how conditions vary, what decisions they '
-        'inform, and which variables matter most. Derived from the same data as the '
-        'panels; read the soil and correlation statements as exploratory.</p>'
+        '<p class="note">The sustainability narrative behind the panels: the headline '
+        'index, what drives it, where to act, climate resilience, the soil foundation, '
+        'and the coverage gaps. Derived from the same data as the panels; read the soil '
+        'and correlation statements as exploratory.</p>'
         + "".join(parts) + '</section>'
     )
 
@@ -211,7 +228,7 @@ def _page(kpis: dict, sections: list[dict], footer: str, *,
             f'<h2 class="section-title">{section["title"]}</h2>',
         ]
         if section.get("cards"):
-            parts.append(_kpi_cards(kpis))
+            parts.append(_kpi_cards(kpis, section.get("summary")))
         parts.append(f'<div class="grid">{"".join(section["panels"])}</div>')
         parts.append('</section>')
         rendered.append("".join(parts))
@@ -285,14 +302,35 @@ def build_dashboard(kpis: dict, fields, soil, pheno, series, weather, boundaries
     ndvi_fields = kpis["ndvi_fields"]
     if soil_metrics is None:
         soil_metrics = soil_metric_table(fields, soil, series)
+    summary = sustainability_summary(soil_metrics)
 
     seasonal = weather_seasonal_table(weather)
     outcome = weather_outcome_table(series, seasonal)
 
     kpi_panels = [
-        _panel("Fields by grower", "Field count for each grower.",
+        _panel(
+            "Sustainability Index by field",
+            "Per-field Sustainability Index (/100), highest at top, coloured by grower. The "
+            "index is the mean of the rotation, balance, climate, and soil levers, so every "
+            "field is scored; hover lists the lever components and whether soil contributed.",
+            _fig_sustainability_index(soil_metrics, growers), "kpi_sust_index", wide=True),
+        _panel(
+            "Sustainability — rotation",
+            "Rotation diversity (Shannon vs ln 5) and corn–soy balance (100 = even split) per "
+            "grower — the two rotation levers behind the index.",
+            _fig_sustainability_rotation(kpis), "kpi_sust_rot"),
+        _panel(
+            "Sustainability — soil quality",
+            "Soil quality indicators per grower; only growers with soil data appear.",
+            _fig_sustainability_soil(kpis), "kpi_sust_soil"),
+        _panel(
+            "Sustainability — water vs heat",
+            "Seasonal rainfall against accumulated heat (GDD) for every field — the climate "
+            "exposure behind the climate-balance lever.",
+            _fig_water_heat(fields, growers), "kpi_water_heat"),
+        _panel("Fields by grower", "Operation context: field count for each grower.",
                _fig_fields_acreage(kpis), "kpi_fields"),
-        _panel("Acreage by grower", "Total field acreage per grower.",
+        _panel("Acreage by grower", "Operation context: total field acreage per grower.",
                _fig_acreage(kpis), "kpi_acreage"),
         _panel(
             "Average NDVI by grower",
@@ -301,28 +339,18 @@ def build_dashboard(kpis: dict, fields, soil, pheno, series, weather, boundaries
             _fig_ndvi(kpis), "kpi_ndvi"),
         _panel(
             "Average rainfall by grower",
-            "Seasonal (Apr–Sep) and annual precipitation, per-field NASA POWER means.",
+            "Seasonal (Apr–Sep) and annual precipitation, per-field NASA POWER means — "
+            "context for the climate lever.",
             _fig_rainfall(kpis), "kpi_rain"),
         _panel(
             "Soil health score by field",
-            "Heuristic composite (/100) of organic matter, pH, CEC, available water, and erosion risk.",
+            "Heuristic composite (/100) of organic matter, pH, CEC, available water, and "
+            "erosion risk — the soil lever of the index.",
             _fig_soil_health_by_field(kpis), "kpi_soil"),
         _panel(
             "Soil health sub-scores by grower",
             "Component sub-scores averaged per grower; only growers with soil data appear.",
             _fig_soil_radar(kpis), "kpi_soil_radar"),
-        _panel(
-            "Sustainability — rotation",
-            "Rotation diversity (Shannon vs ln 5) and corn–soy balance (100 = even split).",
-            _fig_sustainability_rotation(kpis), "kpi_sust_rot"),
-        _panel(
-            "Sustainability — soil quality",
-            "Soil quality indicators per grower; only growers with soil data appear.",
-            _fig_sustainability_soil(kpis), "kpi_sust_soil"),
-        _panel(
-            "Sustainability — water vs heat",
-            "Seasonal rainfall against accumulated heat (GDD) for every field.",
-            _fig_water_heat(fields, growers), "kpi_water_heat"),
     ]
 
     exploratory_panels = [
@@ -356,11 +384,11 @@ def build_dashboard(kpis: dict, fields, soil, pheno, series, weather, boundaries
         + _fig_div(_fig_map(fields, growers, soil_fields, ndvi_fields), "kpi_map")
         + '</section>',
         _panel(
-            "Geospatial — soil health & texture",
-            "Field polygons filled by soil health score, with dominant soil, drainage class, "
-            "and texture (clay/sand) in hover. Filled fields are the six with SSURGO soil; "
-            "the rest are outlined. Schematic map, no basemap tiles.",
-            _fig_soil_map(fields, soil, boundaries), "kpi_soil_map"),
+            "Geospatial — sustainability & soil",
+            "Field polygons filled by the Sustainability Index, with dominant soil, drainage "
+            "class, texture, and soil-health detail in hover. Every scored field is filled; "
+            "the six SSURGO fields carry the soil detail. Schematic map, no basemap tiles.",
+            _fig_soil_map(fields, soil, boundaries, soil_metrics), "kpi_soil_map"),
         _panel(
             "Geospatial — vegetation & environmental stress",
             "Field polygons filled by a documented environmental-stress score (water, heat, "
@@ -433,7 +461,7 @@ def build_dashboard(kpis: dict, fields, soil, pheno, series, weather, boundaries
     findings_panel = _findings_block(key_findings(kpis, soil, soil_metrics, weather))
 
     sections = [
-        {"title": "KPI", "cards": True, "panels": kpi_panels},
+        {"title": "KPI", "cards": True, "summary": summary, "panels": kpi_panels},
         {"title": "Exploratory Visualizations", "panels": exploratory_panels},
         {"title": "Geospatial Analysis", "panels": geospatial_panels},
         {"title": "Weather Health", "panels": weather_panels},
@@ -471,6 +499,7 @@ def write_outputs(*, out_dir: Path, html: str, page_file: str, metrics_file: str
     outcome = weather_outcome_table(series, seasonal)
     baseline_years = (sorted(int(y) for y in seasonal["year"].unique())
                       if not seasonal.empty else [])
+    summary = sustainability_summary(soil_metrics)
 
     metrics_out = {
         "overall": kpis["overall"],
@@ -500,6 +529,20 @@ def write_outputs(*, out_dir: Path, html: str, page_file: str, metrics_file: str
         },
         "soil_metric_coverage": soil_metric_coverage(soil_metrics),
         "soil_metric_means": soil_metric_means(soil_metrics),
+        "sustainability": {
+            "index_mean": summary["sustainability"],
+            "levers": {
+                "rotation_diversity": summary["rotation_diversity"],
+                "rotation_balance": summary["rotation_balance"],
+                "climate_balance": summary["climate_balance"],
+                "soil_health": summary["soil_health"],
+            },
+            "conservation_priority_mean": summary["conservation_priority"],
+            "per_grower_index": summary["per_grower"],
+            "fields_scored": summary["scored"],
+            "fields_total": summary["fields"],
+            "soil_fields": summary["soil_fields"],
+        },
         "soil_metrics": _json_records(soil_metrics),
         "weather_context": {
             "gdd_base_c": GDD_BASE_C,

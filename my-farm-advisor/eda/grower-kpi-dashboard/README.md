@@ -1,18 +1,21 @@
 # Grower KPI Dashboard
 
-An interactive, self-contained Plotly KPI dashboard for **one grower** in My Farm
-Advisor. One Python run reads data the pipeline already wrote, keeps only the
-fields that belong to `--grower`, rolls them up into headline KPI cards, and
-writes one HTML page plus a metrics JSON and a manifest. It downloads nothing and
-re-computes no upstream product.
+An interactive, self-contained Plotly **sustainability** dashboard for **one
+grower** in My Farm Advisor. One Python run reads data the pipeline already wrote,
+keeps only the fields that belong to `--grower`, rolls them up into the
+sustainability scorecard, and writes one HTML page plus a metrics JSON and a
+manifest. It downloads nothing and re-computes no upstream product. (The subskill
+and file names keep the `kpi` label; the page itself is the grower sustainability
+dashboard.)
 
 ## Why this exists
 
 The [farm KPI dashboard](../farm-kpi-dashboard/README.md) answers the
-whole-operation roll-up question. This subskill answers the same question for a
-single grower — "how big is this grower's operation and how is it doing?" — across
-all of that grower's fields, in one page. It is the grower-scoped companion to the
-all-growers dashboard, not a replacement for it or for the per-topic EDA pages.
+whole-operation sustainability question. This subskill answers the same question
+for a single grower — "how sustainable is this grower's operation, what drives it,
+and where should they act?" — across all of that grower's fields, in one page. It
+is the grower-scoped companion to the all-growers dashboard, not a replacement for
+it or for the per-topic EDA pages.
 
 Both generators share one implementation: the KPI math and figures live in
 `lib/farm_kpi.py` and the static page builder in `lib/farm_kpi_page.py`, so the
@@ -27,9 +30,9 @@ dashboard, in this order, with the closing Key findings narrative last:
 
 | # | Section | Panels |
 | --- | --- | --- |
-| 1 | **KPI** | Six KPI cards; fields, acreage, NDVI, and rainfall; soil health score and sub-scores; three sustainability panels |
+| 1 | **KPI** | Six-card sustainability scorecard; Sustainability Index by field; rotation, soil-quality, and water-vs-heat levers; fields, acreage, NDVI, and rainfall; soil health score and sub-scores |
 | 2 | **Exploratory Visualizations** | Soil pH distribution; NDVI distribution by field; environmental correlations; field ranking |
-| 3 | **Geospatial Analysis** | Field map — data coverage; soil health & texture; vegetation & environmental stress |
+| 3 | **Geospatial Analysis** | Field map — data coverage; sustainability & soil; vegetation & environmental stress |
 | 4 | **Weather Health** | Rainfall trends; climate anomalies; temperature & GDD; seasonal variability; conditions vs crop outcome |
 | 5 | **Soil Health** | Metric definitions; five-metric scorecard; crop-stress breakdown; conservation & variability |
 | 6 | **Key findings** | The closing data-derived narrative |
@@ -40,20 +43,23 @@ each section as `<section class="section">` with an `<h2 class="section-title">`
 
 ## KPIs
 
-| KPI | Definition | Coverage |
-| --- | --- | --- |
-| Total field count | distinct fields in `field_metrics.csv`, filtered to the grower | the grower's fields |
-| Total acreage | sum of `area_acres` (hectares shown alongside) | the grower's fields |
-| Average NDVI | mean of the per-scene values in `seasonal_series.csv`; mean peak NDVI shown alongside | the grower's fields with downloaded scenes |
-| Average rainfall | mean `seasonal_precip_mean_mm` (Apr–Sep); mean annual shown alongside | the grower's fields |
-| Soil health score | heuristic composite of SSURGO components (see below) | the grower's fields with downloaded soil |
-| Sustainability indicators | rotation diversity and balance, organic matter, erosion and pH health, and seasonal water-vs-heat balance | mixed |
+The KPI section leads with a six-card **sustainability scorecard**:
 
-The KPIs do not share one population: field count, acreage, and rainfall cover
-every one of the grower's fields, while NDVI and soil cover only the fields with
-downloaded data. Each KPI card and panel carries its own coverage note, and a
-grower with no downloaded NDVI or soil (for example `ne-grower`) shows missing
-rather than being dropped.
+| Card | Definition | Coverage |
+| --- | --- | --- |
+| Sustainability Index | mean of rotation diversity, rotation balance, climate balance, and soil health | all the grower's fields (soil lever only where SSURGO soil exists) |
+| Soil health score | heuristic composite of SSURGO components (see below) | the grower's fields with downloaded soil |
+| Rotation diversity | `cdl_rotation_shannon / ln 5 × 100` (Shannon vs ln 5) | the grower's fields |
+| Conservation Priority | mean of the soil/erosion/water/diversity deficits (higher = more need) | the grower's fields with soil |
+| Climate balance | `100 − mean(water_stress, heat_stress)` | the grower's fields |
+| Coverage | fields scored / total fields, growers, and soil coverage | — |
+
+Field count, acreage, average NDVI, and average rainfall appear as KPI panels, not
+cards. The scorecard numbers do not share one population: the index covers every
+field while its soil lever covers only the fields with downloaded soil, and NDVI
+covers only the fields with scenes. Each card and panel carries its own coverage
+note, and a grower with no downloaded NDVI or soil (for example `ne-grower`) shows
+missing rather than being dropped.
 
 ## Soil health score
 
@@ -76,15 +82,16 @@ documented in [GUIDE.md](GUIDE.md) and in the
 The three growers each have ten fields. The values below are for the current
 `assignment-3` run and come straight from each grower's `grower_kpi_metrics.json`:
 
-| Grower | Fields | Acres | Avg NDVI | Seasonal rain | Soil health | Rotation (Shannon) |
-| --- | --- | --- | --- | --- | --- | --- |
-| `ia-grower` | 10 | 5,585 | 0.378 | 578 mm | 90/100 | 0.74 |
-| `il-grower` | 10 | 6,400 | 0.396 | 536 mm | 69/100 | 0.61 |
-| `ne-grower` | 10 | 5,020 | — | 446 mm | — | 0.44 |
+| Grower | Fields | Acres | Avg NDVI | Seasonal rain | Sust. index | Soil health | Rotation (Shannon) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `ia-grower` | 10 | 5,585 | 0.378 | 578 mm | 72/100 | 90/100 | 0.74 |
+| `il-grower` | 10 | 6,400 | 0.396 | 536 mm | 59/100 | 69/100 | 0.61 |
+| `ne-grower` | 10 | 5,020 | — | 446 mm | 31/100 | — | 0.44 |
 
 `ne-grower` has boundaries and weather but no downloaded NDVI or soil, so its NDVI
-and soil KPIs are reported as missing. Each grower has three fields with SSURGO
-soil and three with downloaded scenes (none for `ne-grower`).
+and soil KPIs are reported as missing (its Sustainability Index still computes from
+rotation and climate). Each grower has three fields with SSURGO soil and three with
+downloaded scenes (none for `ne-grower`).
 
 ## Inputs
 
@@ -115,8 +122,8 @@ ${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/grower-kpi-dashboard/output/<grower
 
 | Artifact | Kind | Story |
 | --- | --- | --- |
-| `grower_kpi_dashboard.html` | page | Interactive KPI dashboard for one grower, grouped into five named sections plus a closing Key findings narrative. |
-| `grower_kpi_metrics.json` | table | Computed KPI values for the grower, with the soil-score and soil-metric scales, coverage, and per-field values, and weather-analysis context. |
+| `grower_kpi_dashboard.html` | page | Sustainability dashboard for one grower, grouped into five named sections plus a closing Key findings narrative. |
+| `grower_kpi_metrics.json` | table | Computed KPI values for the grower, the sustainability scorecard (index, four lever means, coverage), the soil-score and soil-metric scales, coverage, per-field values, and weather-analysis context. |
 | `manifest.json` | manifest | Parameters (including the grower), inputs, artifacts, KPI headline, caveats. |
 
 All outputs are runtime artifacts and stay out of Git.

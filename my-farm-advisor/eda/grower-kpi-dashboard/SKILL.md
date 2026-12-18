@@ -1,16 +1,16 @@
 ---
 name: grower-kpi-dashboard
 description: >
-  Interactive Plotly grower KPI dashboard for My Farm Advisor. Use when a request
-  needs one grower's headline KPIs — total field count, total acreage, average
-  NDVI, average rainfall, a soil health score, and sustainability indicators —
-  rolled up across all of that grower's fields in one self-contained HTML page,
-  grouped into five named sections (KPI, Exploratory Visualizations, Geospatial
-  Analysis, Weather Health, Soil Health) plus a closing key-findings narrative.
-  It is the grower-scoped companion to the farm-kpi-dashboard subskill: same
-  panels, same shared logic, but scoped to a single grower's fields. It reads the
-  field EDA, NDVI phenology, SSURGO soil, daily-weather, and field boundary
-  outputs the pipeline already wrote; it downloads nothing and re-runs no
+  Interactive Plotly grower KPI (sustainability) dashboard for My Farm Advisor. Use
+  when a request needs one grower's sustainability story — a Sustainability Index
+  composite of rotation diversity, rotation balance, climate resilience, and soil
+  health, plus Conservation Priority — scoped across all of that grower's fields in
+  one self-contained HTML page, grouped into five named sections (KPI, Exploratory
+  Visualizations, Geospatial Analysis, Weather Health, Soil Health) plus a closing
+  key-findings narrative. It is the grower-scoped companion to the farm-kpi-dashboard
+  subskill: same panels, same shared logic, but scoped to a single grower's fields.
+  It reads the field EDA, NDVI phenology, SSURGO soil, daily-weather, and field
+  boundary outputs the pipeline already wrote; it downloads nothing and re-runs no
   upstream product.
 license: Apache-2.0
 metadata:
@@ -23,9 +23,9 @@ metadata:
 # Grower KPI Dashboard
 
 Use this nested EDA subskill to roll one grower's My Farm Advisor EDA outputs up
-into one interactive, self-contained Plotly KPI dashboard: headline cards plus the
-same panel families as the all-growers dashboard, scoped to that grower's fields.
-It reads data the pipeline already wrote; it does not download anything or
+into one interactive, self-contained Plotly sustainability dashboard: the same
+scorecard and panel families as the all-growers dashboard, scoped to that grower's
+fields. It reads data the pipeline already wrote; it does not download anything or
 re-compute an upstream product.
 
 It is the **grower-scoped companion** to
@@ -41,7 +41,7 @@ interactively, so there is no separate grower-scoped app.
 ## Start Here
 
 - Read [README.md](README.md) for the overview, KPIs, inputs, outputs, and usage.
-- Read [GUIDE.md](GUIDE.md) for the KPI definitions, soil-score scales, panels, determinism, and troubleshooting.
+- Read [GUIDE.md](GUIDE.md) for the shared KPI definitions, sustainability index, soil-score scales, panels, determinism, and troubleshooting.
 - Read [INDEX.md](INDEX.md) for file-level navigation.
 - Read [PROVENANCE.md](PROVENANCE.md) before changing inputs, sources, or the scales.
 - Open [`../../data-pipeline/src/scripts/reporting/generate_grower_kpi_dashboard.py`](../../data-pipeline/src/scripts/reporting/generate_grower_kpi_dashboard.py) for the grower generator.
@@ -53,7 +53,7 @@ interactively, so there is no separate grower-scoped app.
 Use this subskill when a request asks for:
 
 - a dashboard scoped to **one grower** across all of its fields, rather than the whole operation;
-- that grower's total field count, total acreage, average NDVI, average rainfall, soil health, and sustainability indicators in one page;
+- that grower's sustainability scorecard (the Sustainability Index and its four levers) plus the context panels behind it in one page;
 - the same five-section layout as the all-growers dashboard (KPI, Exploratory Visualizations, Geospatial Analysis, Weather Health, Soil Health) plus the closing Key findings narrative;
 - a self-contained interactive HTML page for one grower that can be served privately, with no CDN, server, or report/PDF rebuild.
 
@@ -67,20 +67,23 @@ for the Leaflet grower maps); or re-downloading or re-computing data.
 
 ## KPIs
 
-The KPIs are identical to the all-growers dashboard, computed over the grower's
+The scorecard is identical to the all-growers dashboard, computed over the grower's
 fields only:
 
-| KPI | Source | Coverage |
+| Card / KPI | Source | Coverage |
 | --- | --- | --- |
-| Total field count, total acreage | `field_metrics.csv` (field EDA), filtered to the grower | the grower's fields |
-| Average NDVI | `seasonal_series.csv` per-scene NDVI (`field_phenology_metrics.csv` peak alongside) | the grower's fields with downloaded scenes |
-| Average rainfall | `field_metrics.csv` seasonal/annual precipitation means | the grower's fields |
+| Sustainability Index | per-field mean of the four levers (field EDA + soil + weather), filtered to the grower | the grower's fields (soil lever 3) |
 | Soil health score | per-field `ssurgo_summary.csv` (heuristic composite) | the grower's fields with downloaded soil |
-| Sustainability indicators | rotation/CDL columns in `field_metrics.csv` + soil + weather | mixed |
+| Rotation diversity | rotation/CDL columns in `field_metrics.csv` | the grower's fields |
+| Conservation Priority | soil-health/erosion/water/diversity deficits | the grower's fields with soil |
+| Climate balance | `100 − mean(water_stress, heat_stress)` | the grower's fields |
+| Coverage | fields scored / total fields, growers, and soil coverage | — |
 
-Each KPI carries its own coverage label because the KPIs do not share one
-population. A grower with no downloaded NDVI or soil (for example `ne-grower`)
-reports those KPIs as missing rather than dropping the grower.
+Field count, acreage, average NDVI, and average rainfall appear as KPI panels. Each
+card carries its own coverage label because they do not share one population. A
+grower with no downloaded NDVI or soil (for example `ne-grower`) reports those KPIs
+as missing rather than dropping the grower (its Sustainability Index still computes
+from rotation and climate).
 
 ## What It Renders
 
@@ -92,10 +95,12 @@ data is scoped to one grower. The page renders each section as
 `<section class="section">` with an `<h2 class="section-title">`.
 
 See [`../farm-kpi-dashboard/SKILL.md`](../farm-kpi-dashboard/SKILL.md) and
-[GUIDE.md](GUIDE.md) for the full panel catalogue (six KPI cards; fields, acreage,
-NDVI, rainfall, soil health, and sustainability panels; four exploratory panels;
-three geospatial maps; five weather panels; four soil-health panels; and the Key
-findings narrative). This subskill does not add or change any panel.
+[GUIDE.md](GUIDE.md) for the full panel catalogue (six-card sustainability
+scorecard; Sustainability Index by field; rotation, soil-quality, and water-vs-heat
+lever panels; fields, acreage, NDVI, rainfall, and soil health panels; four
+exploratory panels; three geospatial maps; five weather panels; four soil-health
+panels; and the Key findings narrative). This subskill does not add or change any
+panel.
 
 ## Runtime Contract
 

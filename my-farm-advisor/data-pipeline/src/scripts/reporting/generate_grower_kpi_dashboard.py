@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Grower KPI dashboard: one grower, all of its fields, one HTML page.
+"""Grower sustainability dashboard: one grower, all of its fields, one HTML page.
 
 A grower-scoped companion to ``generate_farm_kpi_dashboard.py``. It reads the
 same My Farm Advisor EDA outputs the pipeline already wrote, keeps only the
-fields that belong to ``--grower``, and renders the same five-section dashboard
-(KPI, Exploratory Visualizations, Geospatial Analysis, Weather Health, Soil
-Health) plus the closing Key findings narrative - but scoped to that one grower.
+fields that belong to ``--grower``, and renders the same sustainability
+dashboard - the same five named sections (KPI, Exploratory Visualizations,
+Geospatial Analysis, Weather Health, Soil Health) plus the closing Key findings
+narrative - scoped to that one grower's fields.
 
 Everything is shared with the all-growers generator: the loaders, KPI math, and
 figures live in ``scripts/lib/farm_kpi.py`` and the page assembly in
@@ -74,13 +75,14 @@ from farm_kpi_page import build_dashboard, write_outputs  # noqa: E402
 
 
 PAGE_STORY = (
-    "Interactive KPI dashboard for one grower, grouped into five named sections "
-    "(KPI, Exploratory Visualizations, Geospatial Analysis, Weather Health, Soil "
-    "Health) plus a closing Key findings narrative. Same panels as the all-growers "
+    "Sustainability dashboard for one grower, grouped into five named sections (KPI, "
+    "Exploratory Visualizations, Geospatial Analysis, Weather Health, Soil Health) plus "
+    "a closing Key findings narrative. The same panels as the all-growers sustainability "
     "dashboard, scoped to the grower's fields."
 )
 METRICS_STORY = (
-    "Computed KPI values for the grower, with the soil-score and soil-metric scales, "
+    "Computed KPI values for the grower, the sustainability scorecard (index, four lever "
+    "means, per-grower index means, and coverage), the soil-score and soil-metric scales, "
     "soil-metric coverage and per-field values, and weather-analysis context."
 )
 
@@ -162,12 +164,14 @@ def main(argv: list[str] | None = None) -> int:
     html = build_dashboard(
         kpis, fields, soil, pheno, series, weather, boundaries,
         soil_metrics=soil_metrics,
-        title="My Farm Advisor — Grower KPI dashboard",
-        heading=f"Grower KPI dashboard — {args.grower}",
+        title="My Farm Advisor — Grower sustainability dashboard",
+        heading=f"Grower sustainability dashboard — {args.grower}",
         lede=(
-            f"Headline KPIs for <strong>{args.grower}</strong>, rolled up from all of "
-            "its fields: field count, acreage, average NDVI and rainfall, a soil health "
-            "score, and sustainability indicators. Each KPI carries its own data coverage."
+            f"How sustainable is <strong>{args.grower}</strong>'s operation, what drives "
+            "it, and where should they act? The Sustainability Index is a composite of "
+            "four levers — rotation diversity, rotation balance, climate resilience, and "
+            "soil health — and Conservation Priority flags where intervention earns the "
+            "most. Each KPI carries its own data coverage."
         ),
         footer_source="generate_grower_kpi_dashboard.py",
     )

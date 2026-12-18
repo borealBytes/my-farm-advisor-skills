@@ -4,9 +4,10 @@
 
 This folder owns the grower-scoped KPI dashboard subskill: one generator that
 rolls one grower's My Farm Advisor EDA and soil outputs up into one
-self-contained Plotly HTML dashboard. It is the grower-scoped companion to the
-all-growers [farm-kpi-dashboard](../farm-kpi-dashboard/SKILL.md) subskill and
-shares its KPI math, figures, and page builder.
+self-contained Plotly **sustainability** dashboard. It is the grower-scoped
+companion to the all-growers [farm-kpi-dashboard](../farm-kpi-dashboard/SKILL.md)
+subskill and shares its KPI math, figures, page builder, and sustainability
+scorecard.
 
 ## Safe edit scope
 
@@ -17,11 +18,12 @@ data-pipeline runtime contract, or root policy from this folder unless the user
 explicitly asks. The shared page builder and KPI math live in
 `data-pipeline/src/scripts/lib/farm_kpi_page.py` and
 `data-pipeline/src/scripts/lib/farm_kpi.py`; change those only when the change is
-meant for both dashboards, and re-verify the all-growers page hash afterwards.
+meant for both dashboards, then re-run both generators and record the new
+all-growers page hash (both pages move in sync by design).
 
 ## Read first
 
-- `README.md` for the KPIs and the current-run values.
+- `README.md` for the scorecard and the current-run values.
 - `GUIDE.md` for the filter, sections, flags, determinism, and troubleshooting.
 - `PROVENANCE.md` before changing inputs, sources, or the scales.
 - `../farm-kpi-dashboard/AGENTS.md` for the shared rules this subskill inherits.
@@ -95,8 +97,9 @@ the page.
 - `python3 -m py_compile data-pipeline/src/scripts/lib/farm_kpi_page.py`
 - A runtime run per grower that produces the HTML page, `grower_kpi_metrics.json`, and `manifest.json`.
 - A repeat run compared by SHA-256 for determinism.
-- After any change to the shared lib, re-run the all-growers generator and confirm
-  its page hash is unchanged.
+- After any change to the shared lib, re-run the all-growers generator and every
+  grower generator; the shared change moves both pages together, so record the new
+  all-growers and per-grower page hashes rather than expecting the old ones.
 - `./scripts/validate.sh` from the repository root after documentation changes.
 
 ## Keep it small

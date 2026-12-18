@@ -1,19 +1,19 @@
 ---
 name: farm-kpi-dashboard
 description: >
-  Interactive Plotly farm KPI dashboard for My Farm Advisor. Use when a request
-  needs headline farm KPIs (total field count, total acreage, average NDVI,
-  average rainfall, a soil health score, and sustainability indicators) in one
-  self-contained HTML page, grouped into five named sections (KPI, Exploratory
-  Visualizations, Geospatial Analysis, Weather Health, Soil Health) plus a closing
-  key-findings narrative. The soil health section defines and scores five metrics
-  (Soil Health, Sustainability, Crop Stress, Conservation Priority, Field
-  Variability); the exploratory panels cover soil pH distribution, NDVI by field,
-  environmental correlations, and a field ranking; the weather section covers
-  rainfall trends, climate anomalies, temperature/GDD, seasonal variability, and a
-  weather-to-NDVI outcome panel; and the key-findings narrative reports patterns,
-  at-risk fields, how conditions vary, decisions, and the variables that matter
-  most.
+  Interactive Plotly farm KPI (sustainability) dashboard for My Farm Advisor. Use
+  when a request needs one self-contained HTML page that tells a sustainability
+  story: a Sustainability Index composite of rotation diversity, rotation balance,
+  climate resilience, and soil health, plus Conservation Priority, grouped into
+  five named sections (KPI, Exploratory Visualizations, Geospatial Analysis,
+  Weather Health, Soil Health) with a closing key-findings narrative. The soil
+  health section defines and scores five metrics (Soil Health, Sustainability,
+  Crop Stress, Conservation Priority, Field Variability); the exploratory panels
+  cover soil pH distribution, NDVI by field, environmental correlations, and a
+  field ranking; the weather section covers rainfall trends, climate anomalies,
+  temperature/GDD, seasonal variability, and a weather-to-NDVI outcome panel; and
+  the key-findings narrative reports the sustainability headline, what drives it,
+  where to act, climate resilience, the soil foundation, and the coverage gaps.
   It reads the field EDA, NDVI phenology, SSURGO soil, daily-weather, and field
   boundary outputs the pipeline already wrote; it downloads nothing and re-runs no
   upstream product.
@@ -28,12 +28,13 @@ metadata:
 # Farm KPI Dashboard
 
 Use this nested EDA subskill to roll the My Farm Advisor EDA outputs up into one
-interactive, self-contained Plotly KPI dashboard: headline cards plus per-grower
-breakdowns for field count, acreage, NDVI, rainfall, soil health, and
-sustainability. It reads data the pipeline already wrote; it does not download
-anything or re-compute an upstream product. It also ships an **optional local
-Plotly Dash app** that serves the same KPIs with grower and year filters (see
-below); the static self-contained page stays the canonical deliverable.
+interactive, self-contained Plotly sustainability dashboard: a headline
+scorecard (the Sustainability Index and its four levers, plus coverage) with
+per-grower breakdowns and the context panels behind them. It reads data the
+pipeline already wrote; it does not download anything or re-compute an upstream
+product. It also ships an **optional local Plotly Dash app** that serves the same
+scorecard with grower and year filters (see below); the static self-contained page
+stays the canonical deliverable.
 
 ## Start Here
 
@@ -49,11 +50,11 @@ below); the static self-contained page stays the canonical deliverable.
 
 Use this subskill when a request asks for:
 
-- a single dashboard with total field count, total acreage, average NDVI, average rainfall, soil health, and sustainability indicators;
+- a single dashboard that answers "how sustainable is this operation, what drives it, and where should we act?" — a Sustainability Index composite (rotation diversity, rotation balance, climate resilience, soil health) plus Conservation Priority;
 - a soil health section that explains how Soil Health, Sustainability, Crop Stress, Conservation Priority, and Field Variability are built and what each represents;
 - per-grower KPI breakdowns and a soil health score across the fields with soil data;
 - a self-contained interactive HTML page that can be served privately, with no CDN, server, or report/PDF rebuild;
-- an opt-in local Plotly Dash app of the same KPIs with grower, year, and ranking-metric filters.
+- an opt-in local Plotly Dash app of the same scorecard with grower, year, and ranking-metric filters.
 
 Do not use it for: replacing the static PNG/PDF/CSV deliverables (read them, do
 not edit them); tiled basemap imagery (use
@@ -64,15 +65,17 @@ static by design.
 
 ## KPIs
 
-| KPI | Source | Coverage |
+| Card / KPI | Source | Coverage |
 | --- | --- | --- |
-| Total field count, total acreage | `field_metrics.csv` (field EDA) | all fields |
-| Average NDVI | `seasonal_series.csv` per-scene NDVI (`field_phenology_metrics.csv` peak alongside) | fields with downloaded scenes |
-| Average rainfall | `field_metrics.csv` seasonal/annual precipitation means | all fields |
+| Sustainability Index | per-field mean of the four levers (field EDA + soil + weather) | all fields (soil lever 6) |
 | Soil health score | per-field `ssurgo_summary.csv` (heuristic composite) | fields with downloaded soil |
-| Sustainability indicators | rotation/CDL columns in `field_metrics.csv` + soil + weather | mixed |
+| Rotation diversity | rotation/CDL columns in `field_metrics.csv` | all fields |
+| Conservation Priority | soil-health/erosion/water/diversity deficits | fields with soil |
+| Climate balance | `100 − mean(water_stress, heat_stress)` | all fields |
+| Coverage | fields scored / total fields, growers, and soil coverage | — |
 
-Each KPI carries its own coverage label because the KPIs do not share one
+Field count, acreage, average NDVI, and average rainfall appear as KPI panels, not
+cards. Each KPI carries its own coverage label because they do not share one
 population.
 
 The **soil health section** adds four panels over the six fields with SSURGO soil:
@@ -90,16 +93,18 @@ one has.
 ## What It Renders
 
 Both surfaces group every panel under five named sections, in this order, with the
-closing Key findings narrative last: **KPI** (the six KPI cards plus fields,
-acreage, NDVI, rainfall, soil health, and sustainability panels), **Exploratory
-Visualizations**, **Geospatial Analysis**, **Weather Health**, and **Soil Health**.
-The grouping is presentational — it makes the existing panel families explicit and
-does not change any figure or its inputs. The static page renders each section as
-`<section class="section">` with an `<h2 class="section-title">`; the Dash app
-renders the same sections from its `SECTIONS` list, with the KPI cards inside the
-KPI section.
+closing Key findings narrative last: **KPI** (the six-card sustainability scorecard
+plus the Sustainability Index by field and the rotation, soil-quality, and
+water-vs-heat lever panels, then fields, acreage, NDVI, rainfall, and soil-health
+panels), **Exploratory Visualizations**, **Geospatial Analysis**, **Weather
+Health**, and **Soil Health**. The grouping is presentational — it makes the
+existing panel families explicit and does not change any figure or its inputs. The
+static page renders each section as `<section class="section">` with an `<h2
+class="section-title">`; the Dash app renders the same sections from its `SECTIONS`
+list, with the six-card scorecard inside the KPI section.
 
-Beyond the six KPI cards and the per-grower/sustainability panels, both surfaces
+Beyond the six-card sustainability scorecard and the per-grower/sustainability
+panels, both surfaces
 add four exploratory panels: a **soil pH distribution**, an **NDVI distribution by
 field**, an **environmental-variable correlation heatmap**, and a **field ranking**
 (the app ranks by rainfall, NDVI, soil health, or acreage). The pH and correlation
@@ -117,17 +122,16 @@ selector; anomalies use a five-year baseline, not a 30-year norm, and the outcom
 link is exploratory.
 
 Two **geospatial** maps draw the real field polygons (no basemap tiles): one fills
-them by soil health with texture/drainage in hover, the other by a documented
-environmental-stress score with NDVI-variability markers. The soil fills cover the
-six fields with soil; the stress score covers all fields from the components each
-one has.
+them by the Sustainability Index (soil detail in hover), the other by a documented
+environmental-stress score with NDVI-variability markers. The index fills every
+scored field; only the six fields with soil carry the soil detail; the stress score
+covers all fields from the components each one has.
 
 The page closes with a **Key findings** section: a data-derived narrative (not a
-figure) that answers what patterns and trends were observed, which fields are
-healthier or more at risk, how environmental and soil conditions vary across
-fields, what decisions the analysis can inform, and which variables matter most.
-It is computed by the shared `key_findings()` helper from the same data as the
-panels, so it stays truthful and updates with the run.
+figure) that tells the sustainability story — the headline index, what drives it,
+where to act, climate resilience, the soil foundation, and the coverage gaps. It is
+computed by the shared `key_findings()` helper from the same data as the panels, so
+it stays truthful and updates with the run.
 
 ## Runtime Contract
 
@@ -177,7 +181,7 @@ exploration. It is additive and **local/dev only**: it binds `127.0.0.1`, has no
 authentication, and never replaces the static page (which stays canonical).
 
 - **Filters**: a grower multi-select, a year selector, and a field-ranking metric
-  dropdown drive the KPI cards and all twenty-five `dcc.Graph` panels.
+  dropdown drive the six-card scorecard and all twenty-six `dcc.Graph` panels.
 - **Year scope**: only the NDVI panels (per-grower NDVI bar, NDVI-by-field box,
   NDVI-variability markers and the vegetation component of the stress map, and the
   map's NDVI-coverage legend) change with the year, because phenology is

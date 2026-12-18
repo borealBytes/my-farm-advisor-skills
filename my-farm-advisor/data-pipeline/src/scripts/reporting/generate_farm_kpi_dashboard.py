@@ -1,43 +1,40 @@
 #!/usr/bin/env python3
-"""Farm KPI dashboard: field count, acreage, NDVI, rainfall, soil, sustainability.
+"""Sustainability dashboard: one analytical story told over the EDA outputs.
 
 A single self-contained Plotly HTML dashboard that rolls the My Farm Advisor EDA
-outputs up into headline KPIs and per-grower breakdowns. It reads data the
-pipeline has already written and draws it; it downloads nothing and re-computes
-no upstream product.
+outputs up into a sustainability scorecard and the evidence behind it. The
+through-line is: how sustainable is this operation, what drives it, and where
+should we act? It reads data the pipeline has already written and draws it; it
+downloads nothing and re-computes no upstream product.
 
 The panels are grouped under five named sections, in order - KPI, Exploratory
 Visualizations, Geospatial Analysis, Weather Health, Soil Health - with the
-closing Key findings narrative last. The grouping is presentational: it makes the
-existing panel families explicit and does not change any figure or its inputs.
+closing Key findings narrative last.
 
-KPIs:
+The story:
 
-  * Total field count and total acreage - from the field EDA metrics.
-  * Average NDVI - the mean of the per-scene NDVI values the NDVI phenology EDA
-    already wrote (mean peak NDVI shown alongside).
-  * Average rainfall - the seasonal (Apr-Sep) and annual precipitation means.
-  * Soil health score - a documented heuristic composite of the SSURGO summary
-    components (organic matter, pH, CEC, available water, erosion risk).
-  * Soil health section - definitions, a five-metric scorecard (soil health,
-    sustainability, crop stress, conservation priority, field variability), a
-    crop-stress breakdown, and conservation/variability for the six soil fields.
-  * Key findings - a closing narrative derived from the same data: patterns and
-    trends, the healthiest and most at-risk fields, how conditions vary, what
-    decisions they inform, and which variables matter most.
-  * Sustainability indicators - rotation diversity and balance, organic matter,
-    erosion and pH health, and the seasonal water-vs-heat balance.
-  * Exploratory panels - soil pH distribution, NDVI by field, environmental
-    correlations, and a field ranking.
-  * Weather analysis - multi-year rainfall trends, climate-anomaly heatmaps,
-    temperature patterns with cumulative GDD, seasonal variability, and a
-    weather-to-NDVI outcome panel (2021-2025, independent of the year selector).
-  * Geospatial maps - field polygons filled by soil health with texture/drainage,
-    and by an environmental-stress score with NDVI variability.
+  * Sustainability Index - the headline composite of four levers: rotation
+    diversity, rotation balance, climate balance, and soil health. It is computed
+    for every field (soil contributes only where SSURGO soil exists).
+  * Conservation Priority - where intervention earns the most: the soil, erosion,
+    water, and diversity deficits that drove the index down.
+  * Rotation and climate levers - rotation diversity and corn-soy balance per
+    grower, and the seasonal water-vs-heat exposure behind climate balance.
+  * Soil health - a documented heuristic composite of the SSURGO summary
+    components (organic matter, pH, CEC, available water, erosion risk), plus a
+    five-metric scorecard (soil health, sustainability, crop stress, conservation
+    priority, field variability) and a crop-stress breakdown.
+  * Geospatial maps - field polygons filled by the Sustainability Index (soil
+    detail in hover), and by an environmental-stress score with NDVI variability.
+  * Weather - multi-year rainfall trends, climate-anomaly heatmaps, temperature
+    with cumulative GDD, seasonal variability, and a weather-to-NDVI outcome
+    panel: the climate exposure behind the index (2021-2025, year-independent).
+  * Key findings - the narrative: the headline index, what drives it, where to
+    act, climate resilience, the soil foundation, and the coverage gaps.
 
 Each KPI carries its own coverage label because the KPIs do not share one
-population: field count, acreage, and rainfall cover all fields, while NDVI and
-soil cover only the fields with downloaded data.
+population: the index covers every field, while its soil lever and NDVI cover
+only the fields with downloaded data.
 
 Inputs (read from the canonical runtime tree, never downloaded here):
 
@@ -105,20 +102,21 @@ from farm_kpi_page import build_dashboard, write_outputs  # noqa: E402
 
 
 PAGE_STORY = (
-    "Interactive KPI dashboard grouped into five named sections (KPI, Exploratory "
+    "Sustainability dashboard grouped into five named sections (KPI, Exploratory "
     "Visualizations, Geospatial Analysis, Weather Health, Soil Health) plus a closing "
-    "Key findings narrative. KPI covers field count, acreage, NDVI, rainfall, soil "
-    "health, and sustainability; Exploratory covers pH distribution, NDVI by field, "
-    "correlations, and ranking; Geospatial covers the soil-health/texture and "
-    "NDVI-variability/environmental-stress maps; Weather Health covers rainfall "
-    "trends, climate anomalies, temperature/GDD, seasonal variability, and the "
-    "weather-to-NDVI outcome; Soil Health covers metric definitions, the five-metric "
-    "scorecard, the crop-stress breakdown, and conservation/variability; Key findings "
-    "reports the data-derived narrative."
+    "Key findings narrative. KPI leads with the Sustainability Index, its rotation and "
+    "climate levers, and operation context; Exploratory covers pH distribution, NDVI "
+    "by field, correlations, and ranking; Geospatial covers the sustainability/soil and "
+    "NDVI-variability/environmental-stress maps; Weather Health covers rainfall trends, "
+    "climate anomalies, temperature/GDD, seasonal variability, and the weather-to-NDVI "
+    "outcome; Soil Health covers metric definitions, the five-metric scorecard, the "
+    "crop-stress breakdown, and conservation/variability; Key findings tells the "
+    "sustainability narrative."
 )
 METRICS_STORY = (
-    "Computed KPI values, per grower and overall, with the soil-score and soil-metric "
-    "scales, soil-metric coverage and per-field values, and weather-analysis context."
+    "Computed KPI values, the sustainability scorecard (index, four lever means, "
+    "per-grower index means, and coverage), the soil-score and soil-metric scales, "
+    "soil-metric coverage and per-field values, and weather-analysis context."
 )
 
 

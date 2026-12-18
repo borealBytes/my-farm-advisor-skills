@@ -8,8 +8,8 @@ runtime artifacts and stay outside this repository.
 
 This subskill is a **dashboard companion**, not a replacement. It reads data the
 pipeline and the static EDA subskills already produced and renders one
-interactive KPI roll-up beside them. It does not change, re-run, or supersede any
-static PNG/PDF/CSV output, and it introduces no new data source:
+interactive **sustainability** dashboard beside them. It does not change, re-run,
+or supersede any static PNG/PDF/CSV output, and it introduces no new data source:
 
 - **Assignment 2** — the field EDA figures and two-page PDF stay canonical
   ([`../field-eda/SKILL.md`](../field-eda/SKILL.md)); this subskill reads its
@@ -57,9 +57,16 @@ for the full upstream records.
   components. The reference scales live in the generator constants and are
   echoed into `farm_kpi_metrics.json` under `soil_score_scales`. It is a
   documented heuristic, not a validated agronomic index.
-- **Sustainability display scores** normalise `cdl_rotation_shannon` against
-  `ln(5)` and corn–soy share against an even split. They are context scales, not
-  targets.
+- **Sustainability Index** is the per-field mean of four levers — rotation
+  diversity (`cdl_rotation_shannon` normalised against `ln(5)`), rotation balance
+  (corn–soy share against an even split), climate balance
+  (`100 − mean(water_stress, heat_stress)`), and soil health — computed with
+  `skipna`, so it covers every field (the soil lever contributes only where SSURGO
+  soil exists). It is a context scale, not a target. **Conservation Priority** (the
+  mean of the soil-health, erosion, water, and diversity deficits) flags where
+  intervention earns the most and covers the soil fields only. The index mean, the
+  four lever means, the per-grower index means, and the scored/soil coverage are
+  echoed into `farm_kpi_metrics.json` under `sustainability`.
 - **Average NDVI** is the mean of cloud-screened scene values, a greenness
   index, not a biophysical crop variable.
 - **Exploratory panels** (pH distribution, NDVI by field, environmental
@@ -127,6 +134,8 @@ for the full upstream records.
 - `soil_metric_scales`, `soil_metric_coverage`, `soil_metric_means`, and
   `soil_metrics` (in `farm_kpi_metrics.json`) — the five soil-health metric
   scales, field coverage, means, and per-field values.
+- `sustainability` (in `farm_kpi_metrics.json`) — the headline index mean, the four
+  lever means, the per-grower index means, and the scored/soil coverage.
 - `caveats` — the shared story caveats.
 
 ## Policy decisions

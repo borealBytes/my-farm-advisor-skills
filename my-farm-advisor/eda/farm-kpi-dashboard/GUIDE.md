@@ -1,18 +1,24 @@
 # Farm KPI Dashboard Guide
 
-KPI definitions, the section/panel catalogue, generator flags, determinism
-rules, and troubleshooting for the interactive farm KPI dashboard.
+The sustainability scorecard definitions, the section/panel catalogue, generator
+flags, determinism rules, and troubleshooting for the interactive farm KPI
+(sustainability) dashboard.
 
 ## KPI definitions
 
-| KPI | Definition | Reads | Coverage |
+The KPI section leads with a six-card **sustainability scorecard**:
+
+| Card | Definition | Reads | Coverage |
 | --- | --- | --- | --- |
-| Total field count | distinct fields (one row per field) | `field_metrics.csv` | all fields |
-| Total acreage | sum of `area_acres`; `area_ha` shown alongside | `field_metrics.csv` | all fields |
-| Average NDVI | mean of all scene `ndvi` values; mean `peak_ndvi` shown alongside | `seasonal_series.csv`, `field_phenology_metrics.csv` | fields with scenes |
-| Average rainfall | mean `seasonal_precip_mean_mm` (Apr–Sep); mean `annual_precip_mean_mm` shown alongside | `field_metrics.csv` | all fields |
+| Sustainability Index | per-field mean of the four levers below | field EDA + soil + weather | all fields (soil lever 6) |
 | Soil health score | heuristic composite of five SSURGO sub-scores | per-field `ssurgo_summary.csv` | fields with soil |
-| Sustainability | rotation diversity/balance + soil quality + water-vs-heat | `field_metrics.csv`, `ssurgo_summary.csv` | mixed |
+| Rotation diversity | `cdl_rotation_shannon / ln(5) × 100` | `field_metrics.csv` | all fields |
+| Conservation Priority | mean of the soil-health/erosion/water/diversity deficits | field EDA + soil + weather | fields with soil |
+| Climate balance | `100 − mean(water_stress, heat_stress)` | field EDA + soil + weather | all fields |
+| Coverage | fields scored / total fields, growers, and soil coverage | the metric table | — |
+
+Field count, acreage, average NDVI, and average rainfall appear as KPI panels, not
+cards.
 
 ## Soil health composite (0–100)
 
@@ -32,13 +38,19 @@ reproduce the arithmetic.
 sample every soil field is `erosion_risk=moderate` and `ph_constraint=none`, so
 those sub-scores do not vary.
 
-## Sustainability scales
+## Sustainability Index and scales
 
-| Indicator | Formula | Reference |
+The headline composite is the per-field mean of four levers; the reference scales
+are recorded in `farm_kpi_metrics.json` under `sustainability` and
+`soil_metric_scales`.
+
+| Lever / indicator | Formula | Reference |
 | --- | --- | --- |
 | Rotation diversity | `cdl_rotation_shannon / ln(5) × 100` | 100 = five equally used crops in the 5-year window |
-| Corn–soy balance | `(1 − \|corn_share − 0.5\| × 2) × 100` | 100 = even corn/soy split |
-| Organic matter, erosion, pH | the soil sub-scores above | as above |
+| Corn–soy balance (rotation balance) | `(1 − \|corn_share − 0.5\| × 2) × 100` | 100 = even corn/soy split |
+| Climate balance | `100 − mean(water_stress, heat_stress)` | 100 = no water or heat stress |
+| Soil health | the SSURGO composite above | as above |
+| Conservation Priority | mean of soil-health deficit, erosion stress, water stress, and rotation-diversity deficit | 100 = most need; soil fields only |
 | Water vs heat | `seasonal_precip_mean_mm` vs `gdd_seasonal_mean` | scatter, no score |
 
 These display scores are context, not targets.
@@ -50,9 +62,9 @@ named sections, in this order, with the closing Key findings narrative last:
 
 | # | Section | Panels |
 | --- | --- | --- |
-| 1 | **KPI** | Six KPI cards; Fields by grower; Acreage by grower; Average NDVI by grower; Average rainfall by grower; Soil health score by field; Soil health sub-scores by grower; Sustainability — rotation; Sustainability — soil quality; Sustainability — water vs heat |
+| 1 | **KPI** | Six-card sustainability scorecard; Sustainability Index by field; Sustainability — rotation; Sustainability — soil quality; Sustainability — water vs heat; Fields by grower; Acreage by grower; Average NDVI by grower; Average rainfall by grower; Soil health score by field; Soil health sub-scores by grower |
 | 2 | **Exploratory Visualizations** | Soil pH distribution; NDVI distribution by field; Environmental correlations; Field ranking |
-| 3 | **Geospatial Analysis** | Field map — data coverage; Geospatial — soil health & texture; Geospatial — vegetation & environmental stress |
+| 3 | **Geospatial Analysis** | Field map — data coverage; Geospatial — sustainability & soil; Geospatial — vegetation & environmental stress |
 | 4 | **Weather Health** | Weather — rainfall trends; climate anomalies; temperature & growing degree days; seasonal variability; conditions vs crop outcome |
 | 5 | **Soil Health** | Soil health — metric definitions; five-metric scorecard; crop stress breakdown; conservation & variability |
 | 6 | **Key findings** | The closing data-derived narrative block |
@@ -65,19 +77,20 @@ cards inside the KPI section.
 
 ### KPI
 
-The KPI section opens with the six KPI cards, then:
+The KPI section opens with the six-card sustainability scorecard, then:
 
 | Panel | Figure type | Reads | What it shows |
 | --- | --- | --- | --- |
+| Sustainability Index by field | Horizontal bar | the metric table | Per-field Sustainability Index (/100), highest at top, coloured by grower; hover lists the four lever components. Every scored field appears. |
+| Sustainability — rotation | Grouped bar | `field_metrics.csv` | Rotation diversity and corn–soy balance (/100) per grower. |
+| Sustainability — soil quality | Grouped bar | `ssurgo_summary.csv` | Organic matter, erosion, and pH health per grower. |
+| Sustainability — water vs heat | Scatter | `field_metrics.csv` | Seasonal rainfall against GDD for every field — the climate exposure behind climate balance. |
 | Fields by grower | Bar | `field_metrics.csv` | Field count per grower. |
 | Acreage by grower | Bar | `field_metrics.csv` | Total acreage per grower. |
 | Average NDVI by grower | Bar + peak markers | phenology CSVs | Mean scene NDVI (bars) with mean peak NDVI (diamonds); growers without scenes are blank. |
 | Average rainfall by grower | Grouped bar | `field_metrics.csv` | Seasonal and annual precipitation per grower. |
-| Soil health score by field | Bar | `ssurgo_summary.csv` | Composite score per field, hover for dominant soil. |
+| Soil health score by field | Bar | `ssurgo_summary.csv` | Composite score per field, hover for dominant soil — the soil lever. |
 | Soil health sub-scores by grower | Radar (`Scatterpolar`) | `ssurgo_summary.csv` | Component sub-scores averaged per grower; growers without soil are omitted. |
-| Sustainability — rotation | Grouped bar | `field_metrics.csv` | Rotation diversity and corn–soy balance (/100). |
-| Sustainability — soil quality | Grouped bar | `ssurgo_summary.csv` | Organic matter, erosion, and pH health per grower. |
-| Sustainability — water vs heat | Scatter | `field_metrics.csv` | Seasonal rainfall against GDD for every field. |
 
 ### Exploratory Visualizations
 
@@ -101,7 +114,7 @@ Three schematic maps (real field polygons, no basemap tiles):
 | Panel | Figure type | Reads | What it shows |
 | --- | --- | --- | --- |
 | Field map — data coverage | `Scattergeo`, no basemap tiles | `field_metrics.csv` centroids | Fields colored by grower; hover shows which of soil/NDVI are available. |
-| Geospatial — soil health & texture | Polygon choropleth (`Choropleth` + `Scattergeo`) | `field_boundary.geojson` + `ssurgo_summary.csv` | Field polygons filled by soil health score; hover shows dominant soil, drainage class, texture (derived from clay/sand), clay/sand, OM, pH. Filled fields are the six with soil; the rest are outlined. |
+| Geospatial — sustainability & soil | Polygon choropleth (`Choropleth` + `Scattergeo`) | `field_boundary.geojson` + the metric table + `ssurgo_summary.csv` | Field polygons filled by the Sustainability Index (every scored field); hover shows dominant soil, drainage class, texture (derived from clay/sand), clay/sand, OM, pH, and soil health. Only the six SSURGO fields carry the soil detail. |
 | Geospatial — vegetation & environmental stress | Polygon choropleth + centroid markers | boundaries + field EDA + soil + phenology | Field polygons filled by a documented environmental-stress score (water, heat, erosion, vegetation); NDVI-variability markers (mean, std, range) sit on the fields with scenes. |
 
 The environmental-stress score is a heuristic over the components available for
@@ -163,12 +176,12 @@ echoed into `farm_kpi_metrics.json` under `soil_metric_scales`,
 
 The page closes with a wide **Key findings** section: a data-derived narrative (not a
 figure) computed by the shared `key_findings()` helper from the same frames the
-panels use, so the prose stays truthful. It has five subsections — patterns and
-trends, healthier and at-risk fields, how conditions vary across fields, what the
-analysis can inform, and the most important variables — and degrades to whatever
-the data supports (for example, it reports `ne-grower`'s missing soil/NDVI rather
-than inventing a score). The live app renders the same block and recomputes it for
-the current grower/year selection.
+panels use, so the prose stays truthful. It tells the sustainability story in six
+subsections — the sustainability headline, what drives it, where to act, climate
+resilience, soils underpin sustainability, and what we don't know — and degrades to
+whatever the data supports (for example, it reports `ne-grower`'s missing soil/NDVI
+rather than inventing a score). The live app renders the same block and recomputes
+it for the current grower/year selection.
 
 ## Flags
 
@@ -183,8 +196,8 @@ the current grower/year selection.
 
 ## Live Dash app flags
 
-`farm_kpi_dash_app.py` serves the same KPIs with grower, year, and ranking-metric
-callbacks.
+`farm_kpi_dash_app.py` serves the same sustainability scorecard and panels with
+grower, year, and ranking-metric callbacks.
 
 | Flag | Default | Meaning |
 | --- | --- | --- |

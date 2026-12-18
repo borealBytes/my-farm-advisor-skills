@@ -1,17 +1,21 @@
 # Farm KPI Dashboard
 
-An interactive, self-contained Plotly KPI dashboard for My Farm Advisor. One
-Python run reads data the pipeline already wrote, rolls it up into headline KPI
-cards with per-grower breakdowns, and writes one HTML page plus a metrics JSON and
-a manifest. It downloads nothing and re-computes no upstream product.
+An interactive, self-contained Plotly **sustainability** dashboard for My Farm
+Advisor. One Python run reads data the pipeline already wrote, rolls it up into a
+sustainability scorecard with per-grower breakdowns, and writes one HTML page plus
+a metrics JSON and a manifest. It downloads nothing and re-computes no upstream
+product. (The subskill and file names keep the `kpi` label; the page itself is the
+sustainability dashboard.)
 
 ## Why this exists
 
 The farm EDA, field EDA, phenology, soil, and weather outputs each answer one
-question. This subskill answers the roll-up question — "how big is the operation
-and how is it doing?" — in a single page: field count, acreage, average NDVI,
-average rainfall, a soil health score, and sustainability indicators. It is the
-dashboard-companion to the per-topic EDA pages, not a replacement for them.
+question. This subskill tells one analytical story over them — **how sustainable
+is this operation, what drives it, and where should we act?** The Sustainability
+Index is a composite of four levers (rotation diversity, rotation balance, climate
+balance, and soil health); Conservation Priority flags where intervention earns
+the most; and every other panel is evidence for or context around that claim. It is
+the dashboard-companion to the per-topic EDA pages, not a replacement for them.
 
 ## Sections
 
@@ -20,9 +24,9 @@ closing Key findings narrative last:
 
 | # | Section | Panels |
 | --- | --- | --- |
-| 1 | **KPI** | Six KPI cards; fields, acreage, NDVI, and rainfall by grower; soil health score and sub-scores; three sustainability panels |
+| 1 | **KPI** | Six-card sustainability scorecard; Sustainability Index by field; rotation, soil-quality, and water-vs-heat levers; fields, acreage, NDVI, and rainfall by grower; soil health score and sub-scores |
 | 2 | **Exploratory Visualizations** | Soil pH distribution; NDVI distribution by field; environmental correlations; field ranking |
-| 3 | **Geospatial Analysis** | Field map — data coverage; soil health & texture; vegetation & environmental stress |
+| 3 | **Geospatial Analysis** | Field map — data coverage; sustainability & soil; vegetation & environmental stress |
 | 4 | **Weather Health** | Rainfall trends; climate anomalies; temperature & GDD; seasonal variability; conditions vs crop outcome |
 | 5 | **Soil Health** | Metric definitions; five-metric scorecard; crop-stress breakdown; conservation & variability |
 | 6 | **Key findings** | The closing data-derived narrative |
@@ -30,25 +34,29 @@ closing Key findings narrative last:
 The grouping is presentational — it makes the existing panel families explicit and
 does not change any figure or its inputs. The static page renders each section as
 `<section class="section">` with an `<h2 class="section-title">`; the Dash app
-renders the same sections from its `SECTIONS` list, with the KPI cards inside the
+renders the same sections from its `SECTIONS` list, with the six-card scorecard inside the
 KPI section.
 
 ## KPIs
 
-| KPI | Definition | Coverage |
-| --- | --- | --- |
-| Total field count | distinct fields in `field_metrics.csv` | all fields |
-| Total acreage | sum of `area_acres` (hectares shown alongside) | all fields |
-| Average NDVI | mean of the per-scene values in `seasonal_series.csv`; mean peak NDVI shown alongside | fields with downloaded scenes |
-| Average rainfall | mean `seasonal_precip_mean_mm` (Apr–Sep); mean annual shown alongside | all fields |
-| Soil health score | heuristic composite of SSURGO components (see below) | fields with downloaded soil |
-| Sustainability indicators | rotation diversity and balance, organic matter, erosion and pH health, and seasonal water-vs-heat balance | mixed |
+The KPI section leads with a six-card **sustainability scorecard**:
 
-The KPIs do not share one population: field count, acreage, and rainfall cover
-every field, while NDVI and soil cover only the fields with downloaded data. Each
-KPI card and panel carries its own coverage note so the numbers are not
-misleading, and `ne-grower` (boundaries and weather only) shows missing rather
-than being dropped.
+| Card | Definition | Coverage |
+| --- | --- | --- |
+| Sustainability Index | mean of rotation diversity, rotation balance, climate balance, and soil health | all fields (soil lever only where SSURGO soil exists) |
+| Soil health score | heuristic composite of SSURGO components (see below) | fields with downloaded soil |
+| Rotation diversity | `cdl_rotation_shannon / ln 5 × 100` (Shannon vs ln 5) | all fields |
+| Conservation Priority | mean of the soil/erosion/water/diversity deficits (higher = more need) | fields with soil |
+| Climate balance | `100 − mean(water_stress, heat_stress)` | all fields |
+| Coverage | fields scored / total fields, growers, and soil coverage | — |
+
+The operation-context numbers — field count, acreage, average NDVI, and average
+rainfall — still appear as KPI panels rather than cards, so nothing is lost.
+
+The scorecard numbers do not share one population: the index covers every field
+while its soil lever covers only the fields with downloaded soil, and NDVI covers
+only the fields with scenes. Each card and panel carries its own coverage note, and
+`ne-grower` (boundaries and weather only) shows missing rather than being dropped.
 
 ## Soil health score
 
@@ -64,13 +72,24 @@ A documented heuristic, 0–100, the mean of five sub-scores:
 heuristic composite of SSURGO summary components, not a validated agronomic
 index.
 
-## Sustainability indicators
+## Sustainability Index
 
-Rotation diversity (`cdl_rotation_shannon` against `ln 5`), corn–soy rotation
-balance (`1 − |corn_share − 0.5| × 2`), organic matter, erosion health, pH
-health, and the seasonal water-vs-heat balance (`seasonal_precip_mean_mm` vs
-`gdd_seasonal_mean`). Reference scales are documented in the metrics JSON and the
-GUIDE.
+The headline composite (0–100, higher is better) is the per-field mean of four
+levers:
+
+- **Rotation diversity** — `cdl_rotation_shannon / ln 5 × 100`.
+- **Rotation balance** — `(1 − |corn_share − 0.5| × 2) × 100`, corn–soy evenness.
+- **Climate balance** — `100 − mean(water_stress, heat_stress)`.
+- **Soil health** — the SSURGO composite below (skipped where soil is absent).
+
+The index is computable for every field (rotation, balance, and climate need only
+field data), so the headline figure covers all 30 fields; the soil lever
+contributes for the six with SSURGO soil. **Conservation Priority** (0–100, higher
+= more need) is the mean of the soil, erosion, water, and rotation-diversity
+deficits, computed only where soil exists, so it points to where intervention earns
+the most. Reference scales and the per-field values are in
+`farm_kpi_metrics.json`; the top-level `sustainability` block echoes the index mean,
+the four lever means, the per-grower index means, and the coverage.
 
 ## Soil health section
 
@@ -92,7 +111,7 @@ yield variability. Scales and per-field values are in `farm_kpi_metrics.json`.
 
 ## Exploratory panels
 
-Beyond the KPI cards, both surfaces add four exploratory panels:
+Beyond the six-card scorecard, both surfaces add four exploratory panels:
 
 | Panel | Figure | Reads | What it shows |
 | --- | --- | --- | --- |
@@ -129,10 +148,11 @@ baseline years are echoed into `farm_kpi_metrics.json` under `weather_context`.
 Two schematic maps (real field polygons, no basemap tiles) sit alongside the
 panels:
 
-- **Soil health & texture** — field polygons filled by soil health score; hover
-  shows dominant soil, drainage class, texture (derived from clay/sand), clay,
-  sand, organic matter, and pH. Filled fields are the six with SSURGO soil; the
-  rest are outlined.
+- **Sustainability & soil** — field polygons filled by the Sustainability Index
+  (computable for every scored field, so the map fills more than the soil fields);
+  hover shows dominant soil, drainage class, texture (derived from clay/sand),
+  clay, sand, organic matter, pH, and soil health. Only the six SSURGO fields carry
+  the soil detail; the rest show `—`.
 - **Vegetation & environmental stress** — polygons filled by a documented,
   relative environmental-stress score (water, heat, erosion, vegetation), with
   NDVI-variability markers (mean, std, range) on the fields with scenes.
@@ -141,61 +161,60 @@ The stress scales are echoed into `farm_kpi_metrics.json` under `stress_scales`.
 
 ## Key findings
 
-The dashboard's closing **Key findings** panel derives these from the same data as
-the panels, so they move with the numbers. Values below are for the current
-`assignment-3` run.
+The dashboard's closing **Key findings** panel tells the sustainability story from
+the same data as the panels, so it moves with the numbers. Values below are for the
+current `assignment-3` run.
 
-**Patterns and trends**
+**The sustainability headline**
 
-- The three growers sit on a climate gradient: `ne-grower` is driest and hottest
-  (446 mm seasonal rain, 2,079 GDD), `ia-grower` coolest and wettest-seasonal
-  (578 mm, 1,708 GDD), and `il-grower` wettest annually (918 mm) at intermediate
-  heat (1,847 GDD).
-- Soil health separates the growers with soil data: `ia-grower` 90/100 (organic
-  matter 7.7%) vs `il-grower` 69/100 (3.3%).
-- Rotation diversity (Shannon) is highest where corn and soy are balanced:
-  `ia-grower` 0.74 (corn share 0.46) > `il-grower` 0.61 (0.58) > `ne-grower` 0.44
-  (0.66).
-- Across 2021–2025 the driest year was **2023** (391 mm seasonal) and the wettest
-  **2024** (626 mm); 2023 also ran hottest (1,957 GDD). Seasonal rainfall and heat
-  move inversely (r = −0.69 over 150 field-years).
+- The mean Sustainability Index is 54/100 (range 5–74 across 30 fields) — the
+  composite of the rotation, climate, and soil levers.
+- Mean index by grower: `ia-grower` 72, `il-grower` 59, `ne-grower` 31.
+- Most sustainable: `ia-4` (74/100); least: `ne-6` (5/100).
 
-**Healthier and at-risk fields**
+**What drives it**
 
-- Healthiest soil: `ia-1` (91), `ia-2` (90), `ia-3` (88) — high organic matter,
-  near-neutral pH, high available water.
-- Most at risk: `il-3` (soil health 60, conservation priority 54, variability 79)
-  — a corn monoculture with low organic matter and low CEC.
-- Highest crop stress: `ne-8` (90/100) from heat and water pressure; lowest
-  sustainability index: `ne-6` (5/100).
+- Lever means (/100): rotation diversity 37, rotation balance 66, climate balance
+  54, soil health 80.
+- The binding lever is rotation diversity at 37/100 — lifting it raises the
+  composite most.
+- Rotation diversity spans 0–83/100; the lowest fields carry corn-heavy rotations.
 
-**How conditions vary across fields**
+**Where to act**
 
-- Across the fields with soil: organic matter 2.6–9.4%, pH 6.31–6.99, CEC
-  15.1–32.8 meq, available water 2.8–11.6 in, clay 14–32%, sand 17–60%.
-- Field-years range across seasonal rainfall 340–807 mm and GDD 1,515–2,238.
-- Within-field variability spans 32–79; the higher fields need sub-field sampling
-  rather than one average.
-
-**What the analysis can inform**
-
-- Prioritise conservation on `il-3` (priority 54/100): cover crops, rotation
-  diversification, and reduced tillage.
+- Conservation Priority is highest on `il-3` (54/100): target cover crops, rotation
+  diversification, and reduced tillage there.
+- Top intervention targets: `il-3` (54), `il-2` (40), `il-1` (40).
+- Widen rotations first on `il-3` (0) and `ne-2` (0) — the least diverse fields.
 - Sample and manage `il-3` (79) and `ia-3` (74) by zone — their within-field
   variability is highest.
-- Collect soil and NDVI data for `ne-grower` so those fields can be scored like
-  the rest.
-- Plan drought contingencies around the 2023 pattern (391 mm) and watch drainage
-  in the wet years.
 
-**Most important variables**
+**Climate resilience**
 
+- Climate balance averages 54/100 (100 − mean water and heat stress).
+- Across 2021–2025 the driest year was **2023** (391 mm seasonal) and the wettest
+  **2024** (626 mm); 2023 ran hottest (1,957 GDD).
+- Seasonal rainfall and heat move inversely (r = −0.69 over 150 field-years): dry
+  years run hot, compounding climate stress.
+
+**Soils underpin sustainability**
+
+- Healthiest soil: `ia-1` (91), `ia-2` (90), `ia-3` (88).
+- Weakest soil: `il-3` (soil health 60, conservation priority 54) — the soil lever
+  drags its index down.
 - Soil health tracks organic matter, pH, CEC, and texture (clay–sand r = −0.96,
   organic matter–pH 0.89, pH–CEC 0.87; n = 6, exploratory).
-- Environmentally, seasonal rainfall and GDD drive stress (r = −0.69); heat is the
-  binding constraint where rain is low.
-- Rotation diversity is the main management lever: it moves with soil texture and
-  separates the corn-heavy fields from the balanced ones.
+- Across the fields with soil: organic matter 2.6–9.4%, pH 6.31–6.99, CEC
+  15.1–32.8 meq, available water 2.8–11.6 in.
+
+**What we don't know**
+
+- 30 of 30 fields carry a Sustainability Index; the soil lever covers 6 (SSURGO
+  extent).
+- No soil or NDVI data yet for `ne-grower`, so those fields are unscored on the
+  soil lever.
+- Season is fixed to the 2021–2025 window; plan drought contingencies around the
+  2023 pattern (391 mm seasonal) and watch drainage in the wet years.
 
 ## Inputs
 
@@ -225,8 +244,8 @@ ${DATA_PIPELINE_DATA_ROOT}/data-pipeline/eda/farm-kpi-dashboard/output/<run-name
 
 | Artifact | Kind | Story |
 | --- | --- | --- |
-| `farm_kpi_dashboard.html` | page | Interactive KPI dashboard grouped into five named sections (KPI, Exploratory Visualizations, Geospatial Analysis, Weather Health, Soil Health) plus a closing Key findings narrative. |
-| `farm_kpi_metrics.json` | table | Computed KPI values, per grower and overall, with the soil-score and soil-metric scales, coverage, and per-field values, and weather-analysis context. |
+| `farm_kpi_dashboard.html` | page | Sustainability dashboard grouped into five named sections (KPI, Exploratory Visualizations, Geospatial Analysis, Weather Health, Soil Health) plus a closing Key findings narrative. |
+| `farm_kpi_metrics.json` | table | Computed KPI values, the sustainability scorecard (index, four lever means, per-grower index means, coverage), the soil-score and soil-metric scales, coverage, per-field values, and weather-analysis context. |
 | `manifest.json` | manifest | Parameters, inputs, artifacts, KPI headline, caveats. |
 
 All outputs are runtime artifacts and stay out of Git.
@@ -248,9 +267,9 @@ directory, and the headline KPI values.
 
 ## Live Dash app (opt-in)
 
-The same KPIs are also available as a live local Plotly Dash app — one server
+The same scorecard is also available as a live local Plotly Dash app — one server
 with a grower multi-select, a year selector, and a field-ranking metric dropdown
-that recompute the KPI cards and all twenty-five panels. It is additive and
+that recompute the six-card scorecard and all twenty-six panels. It is additive and
 **local/dev only**: it binds `127.0.0.1`, has no authentication, and the static
 self-contained page stays the canonical deliverable.
 

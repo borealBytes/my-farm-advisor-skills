@@ -1,14 +1,15 @@
 """Shared farm-KPI loading, computation, and Plotly figures.
 
-Single source of truth for the farm KPI roll-up used by both the static HTML
-generator (``generate_farm_kpi_dashboard.py``) and the optional local Plotly
-Dash app (``farm_kpi_dash_app.py``). This module reads the CSVs the pipeline has
-already written and returns figures and KPI values; it downloads nothing and
-writes nothing.
+Single source of truth for the farm sustainability dashboard used by both the
+static HTML generator (``generate_farm_kpi_dashboard.py`` /
+``generate_grower_kpi_dashboard.py``) and the optional local Plotly Dash app
+(``farm_kpi_dash_app.py``). This module reads the CSVs the pipeline has already
+written and returns figures and KPI values; it downloads nothing and writes
+nothing.
 
-The KPI definitions, soil-health heuristic scales, and figure builders here are
-the same ones the static dashboard shipped, so the static page output stays
-byte-for-byte unchanged.
+The KPI definitions, the Sustainability Index and its levers, the soil-health
+heuristic scales, and the figure builders here are shared by both dashboard
+surfaces so they can never drift apart.
 
 Inputs (read from the canonical runtime tree, never downloaded here):
 
@@ -795,6 +796,52 @@ def soil_metric_means(table: pd.DataFrame) -> dict[str, float | None]:
     return out
 
 
+def sustainability_summary(table: pd.DataFrame) -> dict:
+    """Headline sustainability scorecard numbers shared by both dashboard surfaces.
+
+    Returns the composite index, the four lever means, conservation priority, the
+    scored-field coverage, and the per-grower index means. The KPI cards and the
+    metrics JSON read from this one dict so the static page and the Dash app show
+    identical figures. Soil-derived means cover only the fields with SSURGO soil.
+    """
+    if table is None or table.empty:
+        return {"fields": 0, "scored": 0, "soil_fields": 0, "per_grower": {},
+                "sustainability": None, "soil_health": None,
+                "rotation_diversity": None, "rotation_balance": None,
+                "climate_balance": None, "conservation_priority": None}
+
+    def mean_of(col):
+        if col not in table.columns or not table[col].notna().any():
+            return None
+        return round(float(pd.to_numeric(table[col], errors="coerce").mean()), 1)
+
+    def count_of(col):
+        return int(table[col].notna().sum()) if col in table.columns else 0
+
+    per_grower: dict[str, float] = {}
+    if "grower_slug" in table.columns and "sustainability" in table.columns:
+        slugs = sorted(str(g) for g in table["grower_slug"].dropna().unique())
+        for g in slugs:
+            sub = pd.to_numeric(
+                table.loc[table["grower_slug"].astype(str) == g, "sustainability"],
+                errors="coerce").dropna()
+            if not sub.empty:
+                per_grower[g] = round(float(sub.mean()), 1)
+
+    return {
+        "fields": int(len(table)),
+        "scored": count_of("sustainability"),
+        "soil_fields": count_of("soil_health"),
+        "per_grower": per_grower,
+        "sustainability": mean_of("sustainability"),
+        "soil_health": mean_of("soil_health"),
+        "rotation_diversity": mean_of("rotation_diversity"),
+        "rotation_balance": mean_of("rotation_balance"),
+        "climate_balance": mean_of("climate_balance"),
+        "conservation_priority": mean_of("conservation_priority"),
+    }
+
+
 # --------------------------------------------------------------------------- #
 # figures
 # --------------------------------------------------------------------------- #
@@ -960,6 +1007,64 @@ def _fig_sustainability_soil(kpis: dict) -> go.Figure:
                       yaxis_range=[0, 100], yaxis_title="Score (/100)",
                       legend=dict(orientation="h", y=1.02, x=0),
                       margin=dict(l=60, r=20, t=30, b=50))
+    return fig
+
+
+def _fig_sustainability_index(table: pd.DataFrame,
+                              growers: list[str]) -> go.Figure:
+    """Per-field Sustainability Index (/100), highest at top, coloured by grower.
+
+    The index is the mean of the rotation, balance, climate, and soil levers, so
+    it is available for every field (the soil lever only where SSURGO exists);
+    the hover lists each lever and shows whether soil contributed. This is the
+    dashboard's headline sustainability panel.
+    """
+    fig = go.Figure()
+    layout = dict(template="plotly_white",
+                  xaxis=dict(range=[0, 100], title="Sustainability Index (/100)"),
+                  margin=dict(l=100, r=30, t=30, b=50))
+    if table is None or table.empty or "sustainability" not in table.columns:
+        fig.update_layout(height=360, **layout)
+        return fig
+    t = table[table["sustainability"].notna()].copy()
+    if t.empty:
+        fig.update_layout(height=360, **layout)
+        return fig
+    # Highest at top: plot ascending on a horizontal axis, Plotly stacks upward.
+    t = t.sort_values(["sustainability", "field_id"])
+
+    def show(col: str) -> list[str]:
+        if col not in t.columns:
+            return ["—"] * len(t)
+        return ["—" if pd.isna(v) else f"{float(v):.0f}" for v in t[col]]
+
+    rd, rb, cb, sh = (show("rotation_diversity"), show("rotation_balance"),
+                      show("climate_balance"), show("soil_health"))
+    hover = [
+        f"<b>{fid}</b><br>index {val:.0f}/100<br>"
+        f"rotation diversity {d} · balance {b}<br>"
+        f"climate balance {c} · soil health {s}"
+        for fid, val, d, b, c, s in zip(
+            t["field_id"].astype(str), t["sustainability"], rd, rb, cb, sh)
+    ]
+    colors = [_grower_color(growers, str(g)) if str(g) in growers else "#9db3a3"
+              for g in t["grower_slug"]]
+    fig.add_trace(go.Bar(
+        x=t["sustainability"], y=t["field_id"].astype(str), orientation="h",
+        marker_color=colors, text=[f"{v:.0f}" for v in t["sustainability"]],
+        textposition="outside", cliponaxis=False,
+        hovertext=hover, hovertemplate="%{hovertext}<extra></extra>",
+        showlegend=False))
+    # Grower legend via proxy traces, in the shared grower colour order.
+    present = set(t["grower_slug"].astype(str))
+    for g in growers:
+        if g in present:
+            fig.add_trace(go.Scatter(
+                x=[None], y=[None], mode="markers", name=g,
+                marker=dict(color=_grower_color(growers, g), size=10),
+                hoverinfo="skip"))
+    fig.update_layout(height=max(360, 18 * len(t) + 90), showlegend=True,
+                      legend=dict(orientation="h", y=1.02, x=0), **layout)
     return fig
 
 
@@ -1197,12 +1302,14 @@ def _corr_pairs(frame: pd.DataFrame, cols: list[str], top: int = 3) -> list[tupl
 def key_findings(kpis: dict, soil: pd.DataFrame,
                  soil_metrics: pd.DataFrame,
                  weather: pd.DataFrame) -> list[dict]:
-    """Data-derived narrative for the dashboard's Key findings section.
+    """Data-derived sustainability narrative for the Key findings section.
 
     Returns a list of ``{"title", "bullets"}`` sections computed from the same
     frames the panels use, so the prose stays truthful when the data changes.
-    Deterministic (sorted iteration, no timestamps) and degrades to whatever the
-    data supports, including empty selections in the live app.
+    The narrative is the dashboard's thesis: the headline Sustainability Index,
+    its levers, where to act, climate resilience, the soil foundation, and the
+    coverage gaps. Deterministic (sorted iteration, no timestamps) and degrades
+    to whatever the data supports, including empty selections in the live app.
     """
     kpis = kpis or {}
     per_grower = kpis.get("per_grower", {}) or {}
@@ -1225,44 +1332,106 @@ def key_findings(kpis: dict, soil: pd.DataFrame,
             return None
         return f"{vals.min():.{digits}f}–{vals.max():.{digits}f}{unit}"
 
-    # 1. patterns and trends
+    def mean_of(col, digits=1):
+        if table is None or table.empty or col not in table.columns:
+            return None
+        vals = pd.to_numeric(table[col], errors="coerce").dropna()
+        return round(float(vals.mean()), digits) if not vals.empty else None
+
+    def col_values(col):
+        if table is None or table.empty or col not in table.columns:
+            return pd.Series(dtype=float)
+        return pd.to_numeric(table[col], errors="coerce").dropna()
+
+    # 1. the sustainability headline: mean composite, spread, best/worst, per grower
     bullets = []
-    clim = []
-    for g in sorted(per_grower):
-        pg = per_grower[g]
-        rain, gdd = num(pg.get("rainfall_seasonal_mm")), num(pg.get("gdd_seasonal_mean"))
-        if rain is None and gdd is None:
-            continue
-        parts = []
-        if rain is not None:
-            parts.append(f"{rain:.0f} mm seasonal rain")
-        if gdd is not None:
-            parts.append(f"{gdd:,.0f} GDD")
-        clim.append(f"{g} ({', '.join(parts)})")
-    if clim:
-        bullets.append("The growers sit on a climate gradient: " + "; ".join(clim) + ".")
-    soil_grad = []
-    for g in sorted(per_grower):
-        pg = per_grower[g]
-        sh, om = num(pg.get("soil_health_mean")), num(pg.get("soil_om_mean"))
-        if sh is None:
-            continue
-        extra = f", organic matter {om:.1f}%" if om is not None else ""
-        soil_grad.append(f"{g} {sh:.0f}/100{extra}")
-    if soil_grad:
-        bullets.append("Soil health separates the growers with soil data: "
-                       + "; ".join(soil_grad) + ".")
-    rot = []
-    for g in sorted(per_grower):
-        pg = per_grower[g]
-        sh, cs = num(pg.get("rotation_shannon")), num(pg.get("corn_share"))
-        if sh is None:
-            continue
-        extra = f", corn share {cs:.2f}" if cs is not None else ""
-        rot.append(f"{g} {sh:.2f}{extra}")
-    if rot:
-        bullets.append("Rotation diversity (Shannon) is highest where corn and soy are "
-                       "balanced: " + "; ".join(rot) + ".")
+    sust_mean = mean_of("sustainability")
+    if sust_mean is not None:
+        vals = col_values("sustainability")
+        span = (f" (range {vals.min():.0f}–{vals.max():.0f} across {len(vals)} fields)"
+                if not vals.empty else "")
+        bullets.append(f"The mean Sustainability Index is {sust_mean:.0f}/100{span} — "
+                       f"the composite of the rotation, climate, and soil levers.")
+        per = []
+        for g in sorted(per_grower):
+            if "grower_slug" in table.columns and "sustainability" in table.columns:
+                sub = pd.to_numeric(
+                    table.loc[table["grower_slug"] == g, "sustainability"],
+                    errors="coerce").dropna()
+            else:
+                sub = pd.Series(dtype=float)
+            if not sub.empty:
+                per.append(f"{g} {sub.mean():.0f}")
+        if per:
+            bullets.append("Mean index by grower: " + "; ".join(per) + ".")
+        scored = table[table["sustainability"].notna()].sort_values(
+            ["sustainability", "field_id"])
+        if not scored.empty:
+            best, worst = scored.iloc[-1], scored.iloc[0]
+            bullets.append(f"Most sustainable: {best['field_id']} "
+                           f"({best['sustainability']:.0f}/100); least: {worst['field_id']} "
+                           f"({worst['sustainability']:.0f}/100).")
+    if bullets:
+        sections.append({"title": "The sustainability headline", "bullets": bullets})
+
+    # 2. what drives the index: the four levers and the binding one
+    bullets = []
+    levers = [("Rotation diversity", "rotation_diversity"),
+              ("Rotation balance", "rotation_balance"),
+              ("Climate balance", "climate_balance"),
+              ("Soil health", "soil_health")]
+    present = [(label, mean_of(col)) for label, col in levers]
+    present = [(label, value) for label, value in present if value is not None]
+    if present:
+        bullets.append("Lever means (/100): " + ", ".join(
+            f"{label.lower()} {value:.0f}" for label, value in present) + ".")
+        label, low = min(present, key=lambda kv: kv[1])
+        bullets.append(f"The binding lever is {label.lower()} at {low:.0f}/100 — "
+                       f"lifting it raises the composite most.")
+    rd = col_values("rotation_diversity")
+    if not rd.empty:
+        bullets.append(f"Rotation diversity spans {rd.min():.0f}–{rd.max():.0f}/100; "
+                       f"the lowest fields carry corn-heavy rotations.")
+    if bullets:
+        sections.append({"title": "What drives it", "bullets": bullets})
+
+    # 3. where to act: conservation priority, rotation diversification, zoning
+    bullets = []
+    if not table.empty and "conservation_priority" in table.columns:
+        cons = table[table["conservation_priority"].notna()].sort_values(
+            ["conservation_priority", "field_id"], ascending=[False, True])
+        if not cons.empty:
+            top = cons.iloc[0]
+            bullets.append(f"Conservation Priority is highest on {top['field_id']} "
+                           f"({top['conservation_priority']:.0f}/100): target cover crops, "
+                           f"rotation diversification, and reduced tillage there.")
+            names = ", ".join(f"{r['field_id']} ({r['conservation_priority']:.0f})"
+                              for _, r in cons.head(3).iterrows())
+            bullets.append(f"Top intervention targets: {names}.")
+    low_rot = table[table["rotation_diversity"].notna()].sort_values(
+        ["rotation_diversity", "field_id"]) if "rotation_diversity" in table.columns \
+        else pd.DataFrame()
+    if not low_rot.empty:
+        names = ", ".join(f"{r['field_id']} ({r['rotation_diversity']:.0f})"
+                          for _, r in low_rot.head(2).iterrows())
+        bullets.append(f"Widen rotations first on {names} — the least diverse fields.")
+    if not table.empty and "field_variability" in table.columns:
+        hv = table[table["field_variability"].notna()].sort_values(
+            ["field_variability", "field_id"], ascending=[False, True])
+        if not hv.empty:
+            names = ", ".join(f"{r['field_id']} ({r['field_variability']:.0f})"
+                              for _, r in hv.head(2).iterrows())
+            bullets.append(f"Sample and manage {names} by zone — their within-field "
+                           f"variability is highest.")
+    if bullets:
+        sections.append({"title": "Where to act", "bullets": bullets})
+
+    # 4. climate resilience: the exposure term behind the index
+    bullets = []
+    cb = mean_of("climate_balance")
+    if cb is not None:
+        bullets.append(f"Climate balance averages {cb:.0f}/100 "
+                       f"(100 − mean water and heat stress).")
     if not seasonal.empty and "year" in seasonal.columns and "rain" in seasonal.columns:
         yr = seasonal.groupby("year")[["rain", "gdd"]].mean()
         if not yr.empty:
@@ -1276,102 +1445,25 @@ def key_findings(kpis: dict, soil: pd.DataFrame,
             r = seasonal["rain"].corr(seasonal["gdd"])
             if pd.notna(r):
                 bullets.append(f"Seasonal rainfall and heat move inversely "
-                               f"(r = {r:.2f} over {len(seasonal)} field-years): dry years run hot.")
+                               f"(r = {r:.2f} over {len(seasonal)} field-years): dry years "
+                               f"run hot, compounding climate stress.")
     if bullets:
-        sections.append({"title": "Patterns and trends", "bullets": bullets})
+        sections.append({"title": "Climate resilience", "bullets": bullets})
 
-    # 2. healthier and at-risk fields
+    # 5. soils underpin sustainability: the slowest-moving lever
     bullets = []
     if not table.empty and "soil_health" in table.columns:
-        scored = table[table["soil_health"].notna()].sort_values("soil_health", ascending=False)
+        scored = table[table["soil_health"].notna()].sort_values(
+            ["soil_health", "field_id"], ascending=[False, True])
         if not scored.empty:
             top = scored.head(3)
             bullets.append("Healthiest soil: " + ", ".join(
                 f"{r['field_id']} ({r['soil_health']:.0f})" for _, r in top.iterrows()) + ".")
-            worst = scored.tail(1).iloc[0]
+            worst = scored.iloc[-1]
             bullets.append(
-                f"Most at risk: {worst['field_id']} (soil health {worst['soil_health']:.0f}, "
-                f"conservation priority {worst['conservation_priority']:.0f}, "
-                f"variability {worst['field_variability']:.0f}).")
-    if not table.empty and "crop_stress" in table.columns:
-        stress = table[table["crop_stress"].notna()].sort_values("crop_stress", ascending=False)
-        if not stress.empty:
-            hi = stress.head(1).iloc[0]
-            bullets.append(f"Highest crop stress: {hi['field_id']} ({hi['crop_stress']:.0f}/100), "
-                           f"from heat and water pressure.")
-    if not table.empty and "sustainability" in table.columns:
-        sust = table[table["sustainability"].notna()].sort_values("sustainability")
-        if not sust.empty:
-            lo = sust.head(1).iloc[0]
-            bullets.append(f"Lowest sustainability index: {lo['field_id']} "
-                           f"({lo['sustainability']:.0f}/100), from a corn-heavy rotation and "
-                           f"climate exposure.")
-    if bullets:
-        sections.append({"title": "Healthier and at-risk fields", "bullets": bullets})
-
-    # 3. how conditions vary across fields
-    bullets = []
-    ranges = []
-    for label, col, digits, unit in (
-        ("organic matter", "avg_om_pct", 1, "%"),
-        ("pH", "avg_ph", 2, ""),
-        ("CEC", "avg_cec", 1, " meq"),
-        ("available water", "total_aws_inches", 1, " in"),
-        ("clay", "avg_clay_pct", 0, "%"),
-        ("sand", "avg_sand_pct", 0, "%"),
-    ):
-        text = rng(soil, col, digits, unit)
-        if text:
-            ranges.append(f"{label} {text}")
-    if ranges:
-        bullets.append("Across the fields with soil, " + ", ".join(ranges) + ".")
-    if not seasonal.empty:
-        rain = rng(seasonal, "rain", 0, " mm")
-        gdd = rng(seasonal, "gdd", 0, "")
-        bits = [b for b in (f"seasonal rainfall {rain}" if rain else None,
-                            f"GDD {gdd}" if gdd else None) if b]
-        if bits:
-            bullets.append("Field-years range across " + " and ".join(bits) + ".")
-    var = rng(table, "field_variability", 0, "")
-    if var:
-        bullets.append(f"Within-field variability spans {var}; the higher fields need "
-                       f"sub-field sampling rather than one average.")
-    if bullets:
-        sections.append({"title": "How conditions vary across fields", "bullets": bullets})
-
-    # 4. what the analysis can inform
-    bullets = []
-    if not table.empty and "conservation_priority" in table.columns:
-        cons = table[table["conservation_priority"].notna()].sort_values(
-            "conservation_priority", ascending=False)
-        if not cons.empty:
-            top = cons.head(1).iloc[0]
-            bullets.append(f"Prioritise conservation on {top['field_id']} "
-                           f"(priority {top['conservation_priority']:.0f}/100): cover crops, "
-                           f"rotation diversification, and reduced tillage.")
-    if not table.empty and "field_variability" in table.columns:
-        hv = table[table["field_variability"].notna()].sort_values(
-            "field_variability", ascending=False)
-        if not hv.empty:
-            names = ", ".join(f"{r['field_id']} ({r['field_variability']:.0f})"
-                              for _, r in hv.head(2).iterrows())
-            bullets.append(f"Sample and manage {names} by zone — their within-field "
-                           f"variability is highest.")
-    missing = [g for g in sorted(per_grower)
-               if per_grower[g].get("soil_fields") in (0, None)]
-    if missing:
-        bullets.append("Collect soil and NDVI data for " + ", ".join(missing)
-                       + " so those fields can be scored like the rest.")
-    if not seasonal.empty and "year" in seasonal.columns:
-        yr = seasonal.groupby("year")["rain"].mean()
-        if not yr.empty:
-            bullets.append(f"Plan drought contingencies around the {int(yr.idxmin())} pattern "
-                           f"({yr.min():.0f} mm seasonal) and watch drainage in the wet years.")
-    if bullets:
-        sections.append({"title": "What the analysis can inform", "bullets": bullets})
-
-    # 5. most important variables
-    bullets = []
+                f"Weakest soil: {worst['field_id']} (soil health {worst['soil_health']:.0f}, "
+                f"conservation priority {worst['conservation_priority']:.0f}) — the soil "
+                f"lever drags its index down.")
     if soil is not None and not soil.empty:
         pairs = _corr_pairs(soil, list(_SOIL_CORR_LABELS), top=3)
         if pairs:
@@ -1380,17 +1472,46 @@ def key_findings(kpis: dict, soil: pd.DataFrame,
                 for a, b, r in pairs)
             bullets.append(f"Soil health tracks organic matter, pH, CEC, and texture "
                            f"({text}; n={len(soil)}, exploratory).")
-    if not seasonal.empty and seasonal["rain"].notna().sum() > 2 \
-            and seasonal["gdd"].notna().sum() > 2:
-        r = seasonal["rain"].corr(seasonal["gdd"])
-        if pd.notna(r):
-            bullets.append(f"Environmentally, seasonal rainfall and GDD drive stress "
-                           f"(r = {r:.2f}); heat is the binding constraint where rain is low.")
-    if not table.empty and "rotation_diversity" in table.columns:
-        bullets.append("Rotation diversity is the main management lever: it moves with soil "
-                       "texture and separates the corn-heavy fields from the balanced ones.")
+        ranges = []
+        for label, col, digits, unit in (
+            ("organic matter", "avg_om_pct", 1, "%"),
+            ("pH", "avg_ph", 2, ""),
+            ("CEC", "avg_cec", 1, " meq"),
+            ("available water", "total_aws_inches", 1, " in"),
+        ):
+            text = rng(soil, col, digits, unit)
+            if text:
+                ranges.append(f"{label} {text}")
+        if ranges:
+            bullets.append("Across the fields with soil, " + ", ".join(ranges) + ".")
     if bullets:
-        sections.append({"title": "Most important variables", "bullets": bullets})
+        sections.append({"title": "Soils underpin sustainability", "bullets": bullets})
+
+    # 6. what we don't know: coverage gaps and fixed scope
+    bullets = []
+    if not table.empty:
+        total_fields = int(len(table))
+        scored_n = int(table["sustainability"].notna().sum()) \
+            if "sustainability" in table.columns else 0
+        soil_n = int(table["soil_health"].notna().sum()) \
+            if "soil_health" in table.columns else 0
+        bullets.append(f"{scored_n} of {total_fields} fields carry a Sustainability Index; "
+                       f"the soil lever covers {soil_n} (SSURGO extent).")
+        if soil_n == 0:
+            bullets.append("Without SSURGO soil the index rests on rotation and climate alone.")
+    missing = [g for g in sorted(per_grower)
+               if per_grower[g].get("soil_fields") in (0, None)]
+    if missing:
+        bullets.append("No soil or NDVI data yet for " + ", ".join(missing)
+                       + ", so those fields are unscored on the soil lever.")
+    if not seasonal.empty and "year" in seasonal.columns:
+        yr = seasonal.groupby("year")["rain"].mean()
+        if not yr.empty:
+            bullets.append(f"Season is fixed to the 2021–2025 window; plan drought "
+                           f"contingencies around the {int(yr.idxmin())} pattern "
+                           f"({yr.min():.0f} mm seasonal) and watch drainage in the wet years.")
+    if bullets:
+        sections.append({"title": "What we don't know", "bullets": bullets})
 
     return sections
 
@@ -2168,8 +2289,15 @@ def environmental_stress_table(fields: pd.DataFrame, soil: pd.DataFrame,
 
 
 def _fig_soil_map(fields: pd.DataFrame, soil: pd.DataFrame,
-                  boundaries: dict[str, dict]) -> go.Figure:
-    """Field polygons filled by soil-health score, with texture/drainage in hover."""
+                  boundaries: dict[str, dict],
+                  soil_metrics: pd.DataFrame | None = None) -> go.Figure:
+    """Field polygons filled by the Sustainability Index, soil detail in hover.
+
+    The fill answers "where is sustainability high or low" across every scored
+    field; the SSURGO texture/drainage/chemistry detail stays in the hover for the
+    fields that have soil. Falls back to the soil-health score (and the old hover)
+    when the metric table is unavailable, so direct callers still render.
+    """
     fig = go.Figure()
     if fields is None or fields.empty:
         return _style_geo(fig)
@@ -2178,8 +2306,9 @@ def _fig_soil_map(fields: pd.DataFrame, soil: pd.DataFrame,
     ids = [f for f in fields["field_id"] if f in boundaries]
     fig.add_trace(_boundary_line_trace(boundaries, ids))
 
+    # SSURGO detail keyed by field id for the hover; empty for fields without soil.
+    detail: dict[str, dict] = {}
     if soil is not None and not soil.empty:
-        rows = []
         for _, row in soil.iterrows():
             fid = str(row.get("field_id"))
             if fid not in boundaries:
@@ -2187,41 +2316,71 @@ def _fig_soil_map(fields: pd.DataFrame, soil: pd.DataFrame,
             scored = soil_health_score(row)
             clay = _num(row.get("avg_clay_pct"))
             sand = _num(row.get("avg_sand_pct"))
-            rows.append({
-                "field_id": fid,
+            detail[fid] = {
                 "grower": row.get("grower_slug"),
-                "score": scored.get("score"),
                 "dominant_soil": scored.get("dominant_soil"),
                 "drainage_class": scored.get("drainage_class"),
                 "texture": texture_class(clay, sand),
                 "clay": clay, "sand": sand,
                 "om": scored.get("avg_om_pct"), "ph": scored.get("avg_ph"),
-            })
-        t = pd.DataFrame(rows)
-        if not t.empty and t["score"].notna().any():
-            fc = _feature_collection(boundaries, t["field_id"].tolist())
-            customdata = [[
-                r["grower"] or "—", r["dominant_soil"] or "—", r["drainage_class"] or "—",
-                r["texture"] or "—",
-                "—" if r["clay"] is None else f"{r['clay']:.0f}",
-                "—" if r["sand"] is None else f"{r['sand']:.0f}",
-                "—" if r["om"] is None else f"{r['om']:.1f}",
-                "—" if r["ph"] is None else f"{r['ph']:.2f}",
-            ] for _, r in t.iterrows()]
-            fig.add_trace(go.Choropleth(
-                geojson=fc, locations=t["field_id"], z=t["score"],
-                colorscale=SOIL_MAP_SCALE, zmin=0, zmax=100,
-                marker_line_color="#3f5145", marker_line_width=0.6,
-                colorbar=dict(title="Soil health", len=0.6, y=0.2, yanchor="bottom",
-                              ticksuffix="/100"),
-                customdata=customdata,
-                hovertemplate=(
-                    "<b>%{location}</b><br>%{customdata[0]}<br>"
-                    "soil health %{z:.0f}/100<br>"
-                    "%{customdata[1]} · %{customdata[2]}<br>"
-                    "texture %{customdata[3]} (clay %{customdata[4]}%, sand %{customdata[5]}%)<br>"
-                    "OM %{customdata[6]}% · pH %{customdata[7]}<extra></extra>"),
-            ))
+                "soil_health": scored.get("score"),
+            }
+
+    # Fill values: the Sustainability Index where present, else soil health.
+    metrics = soil_metrics if soil_metrics is not None else pd.DataFrame()
+    if metrics is not None and not metrics.empty \
+            and "sustainability" in metrics.columns \
+            and metrics["sustainability"].notna().any():
+        by_sustainability = True
+        base = metrics[["field_id", "sustainability"]].copy()
+        base["field_id"] = base["field_id"].astype(str)
+    else:  # fallback: soil-health fill from the SSURGO detail
+        by_sustainability = False
+        base = pd.DataFrame(
+            [{"field_id": fid, "sustainability": d["soil_health"]}
+             for fid, d in sorted(detail.items())])
+    base = base[base["field_id"].isin(boundaries)].dropna(subset=["sustainability"])
+
+    if not base.empty:
+        fc = _feature_collection(boundaries, base["field_id"].tolist())
+        customdata = []
+        for fid in base["field_id"]:
+            d = detail.get(fid)
+            if d is None:
+                customdata.append(["—"] * 9)
+            else:
+                customdata.append([
+                    d["grower"] or "—", d["dominant_soil"] or "—",
+                    d["drainage_class"] or "—", d["texture"] or "—",
+                    "—" if d["clay"] is None else f"{d['clay']:.0f}",
+                    "—" if d["sand"] is None else f"{d['sand']:.0f}",
+                    "—" if d["om"] is None else f"{d['om']:.1f}",
+                    "—" if d["ph"] is None else f"{d['ph']:.2f}",
+                    "—" if d["soil_health"] is None else f"{d['soil_health']:.0f}",
+                ])
+        if by_sustainability:
+            color_title = "Sustainability"
+            hover_head = ("<b>%{location}</b><br>%{customdata[0]}<br>"
+                          "sustainability %{z:.0f}/100<br>"
+                          "soil health %{customdata[8]}<br>")
+        else:
+            color_title = "Soil health"
+            hover_head = ("<b>%{location}</b><br>%{customdata[0]}<br>"
+                          "soil health %{z:.0f}/100<br>")
+        fig.add_trace(go.Choropleth(
+            geojson=fc, locations=base["field_id"], z=base["sustainability"],
+            colorscale=SOIL_MAP_SCALE, zmin=0, zmax=100,
+            marker_line_color="#3f5145", marker_line_width=0.6,
+            colorbar=dict(title=color_title, len=0.6, y=0.2, yanchor="bottom",
+                          ticksuffix="/100"),
+            customdata=customdata,
+            hovertemplate=(
+                hover_head
+                + "%{customdata[1]} · %{customdata[2]}<br>"
+                + "texture %{customdata[3]} (clay %{customdata[4]}%, "
+                + "sand %{customdata[5]}%)<br>"
+                + "OM %{customdata[6]}% · pH %{customdata[7]}<extra></extra>"),
+        ))
 
     fig.add_trace(_centroid_labels(fields, boundaries, size=5, text=True))
     return _style_geo(fig)

@@ -10,8 +10,9 @@ This subskill is a **dashboard companion**, not a replacement, and a
 **grower-scoped sibling** of the all-growers
 [farm KPI dashboard](../farm-kpi-dashboard/PROVENANCE.md). It reads data the
 pipeline and the static EDA subskills already produced and renders one
-interactive KPI roll-up for a single grower. It does not change, re-run, or
-supersede any static PNG/PDF/CSV output, and it introduces no new data source:
+interactive **sustainability** dashboard for a single grower. It does not change,
+re-run, or supersede any static PNG/PDF/CSV output, and it introduces no new data
+source:
 
 - **Assignment 2** — the field EDA figures and two-page PDF stay canonical
   ([`../field-eda/SKILL.md`](../field-eda/SKILL.md)); this subskill reads its
@@ -56,10 +57,12 @@ the same inputs; only the field scope differs.
 
 ## Derived metrics
 
-The derived metrics are identical to the all-growers dashboard — Soil Health,
-Sustainability, Crop Stress, Conservation Priority, Field Variability, the
-environmental-stress score, and the texture label — computed over the grower's
-fields instead of the whole operation. See
+The derived metrics are identical to the all-growers dashboard — the Sustainability
+Index (the composite of the four levers), Soil Health, Crop Stress, Conservation
+Priority, Field Variability, the environmental-stress score, and the texture label
+— computed over the grower's fields instead of the whole operation. The
+`sustainability` block in `grower_kpi_metrics.json` echoes the index mean, the
+lever means, and the coverage. See
 [`../farm-kpi-dashboard/PROVENANCE.md`](../farm-kpi-dashboard/PROVENANCE.md) for
 their definitions, scales, and coverage rules. The same caveats apply: the soil
 health score is a documented heuristic, not a validated agronomic index; the
@@ -94,6 +97,11 @@ manifest plus the grower parameter:
 - `weather` — the count and paths of the daily-weather files read.
 - `boundaries` — the count and paths of the field-boundary GeoJSON files read.
 - `kpis` — the headline KPI values for the grower.
+- `soil_metric_scales`, `soil_metric_coverage`, `soil_metric_means`, and
+  `soil_metrics` (in `grower_kpi_metrics.json`) — the same five soil-health metric
+  scales, coverage, means, and per-field values, scoped to the grower.
+- `sustainability` (in `grower_kpi_metrics.json`) — the grower's index mean, the
+  four lever means, and the scored/soil coverage.
 - `caveats` — the shared story caveats.
 
 ## Policy decisions

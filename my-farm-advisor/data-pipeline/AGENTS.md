@@ -215,17 +215,18 @@ export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
   --share-dir "${DATA_PIPELINE_DATA_ROOT}/dashboard-share/interactive"
 ```
 
-Generate the farm KPI dashboard — one interactive Plotly roll-up grouped into five
-named sections (KPI, Exploratory Visualizations, Geospatial Analysis, Weather
-Health, Soil Health) plus a closing Key findings narrative. KPI covers total field
-count, total acreage, average NDVI, average rainfall, a soil health score, and
-sustainability indicators; Soil Health covers metric definitions and a five-metric
-scorecard for Soil Health, Sustainability, Crop Stress, Conservation Priority, and
-Field Variability; Exploratory covers soil pH distribution, NDVI by field,
-environmental correlations, and a field ranking; Weather Health covers rainfall
-trends, climate anomalies, temperature/GDD, seasonal variability, and a
-weather-to-NDVI outcome panel; and Geospatial Analysis covers two maps (soil
-health/texture; NDVI variability/environmental stress) (see the
+Generate the farm KPI dashboard — one interactive Plotly **sustainability**
+dashboard grouped into five named sections (KPI, Exploratory Visualizations,
+Geospatial Analysis, Weather Health, Soil Health) plus a closing Key findings
+narrative. KPI leads with the Sustainability Index and its rotation, balance,
+climate, and soil levers, plus Conservation Priority and operation context (field
+count, acreage, NDVI, rainfall); Soil Health covers metric definitions and a
+five-metric scorecard for Soil Health, Sustainability, Crop Stress, Conservation
+Priority, and Field Variability; Exploratory covers soil pH distribution, NDVI by
+field, environmental correlations, and a field ranking; Weather Health covers
+rainfall trends, climate anomalies, temperature/GDD, seasonal variability, and a
+weather-to-NDVI outcome panel; and Geospatial Analysis covers two maps
+(sustainability/soil; NDVI variability/environmental stress) (see the
 [farm-kpi-dashboard](../eda/farm-kpi-dashboard/SKILL.md) subskill).
 It reads the same field-EDA and phenology CSVs as the interactive dashboards plus
 the per-field SSURGO summaries (and their `ssurgo_full.csv` /
@@ -241,14 +242,14 @@ export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
   --share-dir "${DATA_PIPELINE_DATA_ROOT}/dashboard-share/interactive"
 ```
 
-Generate the grower KPI dashboard — the same roll-up scoped to one grower across
-all of its fields, with the same five named sections plus the closing Key findings
-narrative (see the
+Generate the grower KPI dashboard — the same sustainability dashboard scoped to
+one grower across all of its fields, with the same five named sections plus the
+closing Key findings narrative (see the
 [grower-kpi-dashboard](../eda/grower-kpi-dashboard/SKILL.md) subskill). It reads
 the same field-EDA and phenology CSVs plus the per-field SSURGO summaries, daily
 weather, and field boundaries, so run those generators first. `--grower` is
-required; run it once per grower. It shares the KPI math, figures, and page
-builder with the all-growers dashboard:
+required; run it once per grower. It shares the KPI math, figures, page builder,
+and sustainability scorecard with the all-growers dashboard:
 
 ```bash
 export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
@@ -260,7 +261,8 @@ export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
 ```
 
 Run the opt-in live farm KPI dashboard app — a local Plotly Dash server with
-grower, year, and ranking-metric filters over the same KPIs (see the
+grower, year, and ranking-metric filters over the same sustainability scorecard
+(see the
 [farm-kpi-dashboard](../eda/farm-kpi-dashboard/SKILL.md) subskill). It loads the
 same field-EDA and phenology CSVs plus the per-field SSURGO summaries, daily
 weather, and field boundaries at startup, so run the generators above first. It is

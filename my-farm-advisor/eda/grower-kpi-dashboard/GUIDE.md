@@ -1,10 +1,10 @@
 # Grower KPI Dashboard Guide
 
-How the grower-scoped KPI dashboard is built, how it differs from the all-growers
-dashboard, its flags, determinism rules, and troubleshooting.
+How the grower-scoped sustainability dashboard is built, how it differs from the
+all-growers dashboard, its flags, determinism rules, and troubleshooting.
 
-The KPI definitions, soil-score scales, and the full section/panel catalogue are
-shared with the all-growers dashboard and documented in
+The KPI definitions, the sustainability index, the soil-score scales, and the full
+section/panel catalogue are shared with the all-growers dashboard and documented in
 [`../farm-kpi-dashboard/GUIDE.md`](../farm-kpi-dashboard/GUIDE.md). This guide
 covers only what is specific to the grower page: the filter, the output layout, the
 flags, and the checks.
@@ -16,12 +16,12 @@ flags, and the checks.
 | KPI math (`compute_kpis`) | `lib/farm_kpi.py` (shared) |
 | All figures and the soil-metric table | `lib/farm_kpi.py` (shared) |
 | Grower filter (`filter_frames_to_grower`) | `lib/farm_kpi.py` (shared helper) |
-| Section list, KPI cards, page shell | `lib/farm_kpi_page.py` (shared) |
+| Section list, sustainability scorecard, page shell | `lib/farm_kpi_page.py` (shared) |
 | Metrics JSON + manifest writer (`write_outputs`) | `lib/farm_kpi_page.py` (shared) |
 | `--grower` argument, output path, page title/heading | `generate_grower_kpi_dashboard.py` (this subskill) |
 
 Because the figures and the section list are shared, the grower page renders the
-same 25 figures under the same six sections as the all-growers page; only the data
+same 26 figures under the same six sections as the all-growers page; only the data
 is scoped to one grower.
 
 ## How the filter works
@@ -38,7 +38,7 @@ returns a new dict with every frame scoped to the grower:
 The input frames are not modified. The generator loads every grower once, checks
 that `--grower` is one of the available slugs (and fails with the list if not),
 then filters and renders. Because the KPI math and figures only see the filtered
-frames, the KPI cards, the panels, and the Key findings narrative all describe the
+frames, the scorecard, the panels, and the Key findings narrative all describe the
 one grower.
 
 ## Sections
@@ -48,16 +48,16 @@ with the closing Key findings narrative last:
 
 | # | Section | Panels |
 | --- | --- | --- |
-| 1 | **KPI** | Six KPI cards; Fields; Acreage; Average NDVI; Average rainfall; Soil health score by field; Soil health sub-scores; Sustainability — rotation; Sustainability — soil quality; Sustainability — water vs heat |
+| 1 | **KPI** | Six-card sustainability scorecard; Sustainability Index by field; Sustainability — rotation; Sustainability — soil quality; Sustainability — water vs heat; Fields; Acreage; Average NDVI; Average rainfall; Soil health score by field; Soil health sub-scores |
 | 2 | **Exploratory Visualizations** | Soil pH distribution; NDVI distribution by field; Environmental correlations; Field ranking |
-| 3 | **Geospatial Analysis** | Field map — data coverage; soil health & texture; vegetation & environmental stress |
+| 3 | **Geospatial Analysis** | Field map — data coverage; sustainability & soil; vegetation & environmental stress |
 | 4 | **Weather Health** | Rainfall trends; climate anomalies; temperature & growing degree days; seasonal variability; conditions vs crop outcome |
 | 5 | **Soil Health** | Metric definitions; five-metric scorecard; crop stress breakdown; conservation & variability |
 | 6 | **Key findings** | The closing data-derived narrative block |
 
 See [`../farm-kpi-dashboard/GUIDE.md`](../farm-kpi-dashboard/GUIDE.md) for what each
-panel shows, the five soil-health metric definitions, and the sustainability
-scales.
+panel shows, the five soil-health metric definitions, and the sustainability index
+and scales.
 
 ## Flags
 

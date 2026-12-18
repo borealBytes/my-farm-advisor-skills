@@ -1,0 +1,426 @@
+{
+  "2021": [
+    {
+      "event_id": "2021-ndvi_gap-1",
+      "category": "ndvi_gap",
+      "date_start": "2021-04-01",
+      "date_end": "2021-05-26",
+      "value": 55.0,
+      "unit": "days",
+      "short_caption": "Early-season: 55-day NDVI gap: Apr 01-May 26"
+    },
+    {
+      "event_id": "2021-ndvi_gap-2",
+      "category": "ndvi_gap",
+      "date_start": "2021-06-05",
+      "date_end": "2021-07-20",
+      "value": 45.0,
+      "unit": "days",
+      "short_caption": "45-day NDVI gap: Jun 05-Jul 20"
+    },
+    {
+      "event_id": "2021-ndvi_gap-3",
+      "category": "ndvi_gap",
+      "date_start": "2021-09-01",
+      "date_end": "2021-10-26",
+      "value": 55.0,
+      "unit": "days",
+      "short_caption": "55-day NDVI gap: Sep 01-Oct 26"
+    },
+    {
+      "event_id": "2021-ndvi_peak-1",
+      "category": "ndvi_peak",
+      "date_start": "2021-08-22",
+      "date_end": "2021-08-22",
+      "value": 0.8873167524679583,
+      "unit": "NDVI",
+      "short_caption": "NDVI peak 0.887 on Aug 22"
+    },
+    {
+      "event_id": "2021-ndvi_change-1",
+      "category": "ndvi_change",
+      "date_start": "2021-09-01",
+      "date_end": "2021-10-26",
+      "value": -0.6702567037174136,
+      "unit": "NDVI",
+      "short_caption": "NDVI -0.67: Sep 01 to Oct 26"
+    },
+    {
+      "event_id": "2021-ndvi_change-2",
+      "category": "ndvi_change",
+      "date_start": "2021-06-05",
+      "date_end": "2021-07-20",
+      "value": 0.5915897674213951,
+      "unit": "NDVI",
+      "short_caption": "NDVI +0.59: Jun 05 to Jul 20"
+    },
+    {
+      "event_id": "2021-heavy_rain-1",
+      "category": "heavy_rain",
+      "date_start": "2021-08-27",
+      "date_end": "2021-08-27",
+      "value": 1.3736226377952756,
+      "unit": "inches",
+      "short_caption": "1.37 in rain on Aug 27; season 22.03 in"
+    },
+    {
+      "event_id": "2021-heat_extreme-1",
+      "category": "heat_extreme",
+      "date_start": "2021-06-17",
+      "date_end": "2021-06-17",
+      "value": 101.281982,
+      "unit": "degF",
+      "short_caption": "101.3 \u00b0F on Jun 17; 8 day(s) \u2265 95 \u00b0F"
+    },
+    {
+      "event_id": "2021-dry_spell-1",
+      "category": "dry_spell",
+      "date_start": "2021-04-10",
+      "date_end": "2021-04-24",
+      "value": 15.0,
+      "unit": "days",
+      "short_caption": "15-day dry spell: Apr 10-Apr 24"
+    },
+    {
+      "event_id": "2021-frost_transition-1",
+      "category": "frost_transition",
+      "date_start": "2021-04-22",
+      "date_end": "2021-10-23",
+      "value": 0.0,
+      "unit": "degF",
+      "short_caption": "Frosts: Apr 22 to Oct 23"
+    },
+    {
+      "event_id": "2021-gdd_milestone-1",
+      "category": "gdd_milestone",
+      "date_start": "2021-08-06",
+      "date_end": "2021-08-06",
+      "value": 2000.0,
+      "unit": "degF-days",
+      "short_caption": "2,000 \u00b0F-days by Aug 06"
+    }
+  ],
+  "2022": [
+    {
+      "event_id": "2022-ndvi_gap-1",
+      "category": "ndvi_gap",
+      "date_start": "2022-09-08",
+      "date_end": "2022-10-23",
+      "value": 45.0,
+      "unit": "days",
+      "short_caption": "45-day NDVI gap: Sep 08-Oct 23"
+    },
+    {
+      "event_id": "2022-ndvi_peak-1",
+      "category": "ndvi_peak",
+      "date_start": "2022-08-04",
+      "date_end": "2022-08-04",
+      "value": 0.6337418401495059,
+      "unit": "NDVI",
+      "short_caption": "NDVI peak 0.634 on Aug 04"
+    },
+    {
+      "event_id": "2022-ndvi_change-1",
+      "category": "ndvi_change",
+      "date_start": "2022-09-08",
+      "date_end": "2022-10-23",
+      "value": -0.47958429964305394,
+      "unit": "NDVI",
+      "short_caption": "NDVI -0.48: Sep 08 to Oct 23"
+    },
+    {
+      "event_id": "2022-ndvi_change-2",
+      "category": "ndvi_change",
+      "date_start": "2022-06-20",
+      "date_end": "2022-07-20",
+      "value": 0.27619557128096656,
+      "unit": "NDVI",
+      "short_caption": "NDVI +0.28: Jun 20 to Jul 20"
+    },
+    {
+      "event_id": "2022-ndvi_change-3",
+      "category": "ndvi_change",
+      "date_start": "2022-05-16",
+      "date_end": "2022-06-20",
+      "value": 0.23106133476572596,
+      "unit": "NDVI",
+      "short_caption": "NDVI +0.23: May 16 to Jun 20"
+    },
+    {
+      "event_id": "2022-heavy_rain-1",
+      "category": "heavy_rain",
+      "date_start": "2022-08-06",
+      "date_end": "2022-08-06",
+      "value": 1.35629968503937,
+      "unit": "inches",
+      "short_caption": "1.36 in rain on Aug 06; season 17.93 in"
+    },
+    {
+      "event_id": "2022-heat_extreme-1",
+      "category": "heat_extreme",
+      "date_start": "2022-08-02",
+      "date_end": "2022-08-02",
+      "value": 101.8940306,
+      "unit": "degF",
+      "short_caption": "101.9 \u00b0F on Aug 02; 9 day(s) \u2265 95 \u00b0F"
+    },
+    {
+      "event_id": "2022-frost_transition-1",
+      "category": "frost_transition",
+      "date_start": "2022-04-27",
+      "date_end": "2022-10-08",
+      "value": 0.0,
+      "unit": "degF",
+      "short_caption": "Frosts: Apr 27 to Oct 08"
+    },
+    {
+      "event_id": "2022-gdd_milestone-1",
+      "category": "gdd_milestone",
+      "date_start": "2022-08-07",
+      "date_end": "2022-08-07",
+      "value": 2000.0,
+      "unit": "degF-days",
+      "short_caption": "2,000 \u00b0F-days by Aug 07"
+    }
+  ],
+  "2023": [
+    {
+      "event_id": "2023-ndvi_gap-1",
+      "category": "ndvi_gap",
+      "date_start": "2023-05-04",
+      "date_end": "2023-06-20",
+      "value": 47.0,
+      "unit": "days",
+      "short_caption": "Early-season: 47-day NDVI gap: May 04-Jun 20"
+    },
+    {
+      "event_id": "2023-ndvi_peak-1",
+      "category": "ndvi_peak",
+      "date_start": "2023-08-22",
+      "date_end": "2023-08-22",
+      "value": 0.6415454802695849,
+      "unit": "NDVI",
+      "short_caption": "NDVI peak 0.642 on Aug 22"
+    },
+    {
+      "event_id": "2023-ndvi_change-1",
+      "category": "ndvi_change",
+      "date_start": "2023-09-08",
+      "date_end": "2023-10-21",
+      "value": -0.46183518020422254,
+      "unit": "NDVI",
+      "short_caption": "NDVI -0.46: Sep 08 to Oct 21"
+    },
+    {
+      "event_id": "2023-ndvi_change-2",
+      "category": "ndvi_change",
+      "date_start": "2023-07-10",
+      "date_end": "2023-08-22",
+      "value": 0.2224894199441751,
+      "unit": "NDVI",
+      "short_caption": "NDVI +0.22: Jul 10 to Aug 22"
+    },
+    {
+      "event_id": "2023-ndvi_change-3",
+      "category": "ndvi_change",
+      "date_start": "2023-06-20",
+      "date_end": "2023-07-10",
+      "value": 0.21825845255354764,
+      "unit": "NDVI",
+      "short_caption": "NDVI +0.22: Jun 20 to Jul 10"
+    },
+    {
+      "event_id": "2023-heavy_rain-1",
+      "category": "heavy_rain",
+      "date_start": "2023-10-12",
+      "date_end": "2023-10-12",
+      "value": 1.5003931102362205,
+      "unit": "inches",
+      "short_caption": "1.50 in rain on Oct 12; season 19.70 in"
+    },
+    {
+      "event_id": "2023-heat_extreme-1",
+      "category": "heat_extreme",
+      "date_start": "2023-08-23",
+      "date_end": "2023-08-23",
+      "value": 104.2879514,
+      "unit": "degF",
+      "short_caption": "104.3 \u00b0F on Aug 23; 12 day(s) \u2265 95 \u00b0F"
+    },
+    {
+      "event_id": "2023-dry_spell-1",
+      "category": "dry_spell",
+      "date_start": "2023-08-26",
+      "date_end": "2023-09-09",
+      "value": 15.0,
+      "unit": "days",
+      "short_caption": "15-day dry spell: Aug 26-Sep 09"
+    },
+    {
+      "event_id": "2023-frost_transition-1",
+      "category": "frost_transition",
+      "date_start": "2023-04-26",
+      "date_end": "2023-10-27",
+      "value": 0.0,
+      "unit": "degF",
+      "short_caption": "Frosts: Apr 26 to Oct 27"
+    },
+    {
+      "event_id": "2023-gdd_milestone-1",
+      "category": "gdd_milestone",
+      "date_start": "2023-08-04",
+      "date_end": "2023-08-04",
+      "value": 2000.0,
+      "unit": "degF-days",
+      "short_caption": "2,000 \u00b0F-days by Aug 04"
+    }
+  ],
+  "2024": [
+    {
+      "event_id": "2024-ndvi_peak-1",
+      "category": "ndvi_peak",
+      "date_start": "2024-08-03",
+      "date_end": "2024-08-03",
+      "value": 0.5891639280784713,
+      "unit": "NDVI",
+      "short_caption": "NDVI peak 0.589 on Aug 03"
+    },
+    {
+      "event_id": "2024-ndvi_change-1",
+      "category": "ndvi_change",
+      "date_start": "2024-09-02",
+      "date_end": "2024-10-05",
+      "value": -0.33554225022103756,
+      "unit": "NDVI",
+      "short_caption": "NDVI -0.34: Sep 02 to Oct 05"
+    },
+    {
+      "event_id": "2024-ndvi_change-2",
+      "category": "ndvi_change",
+      "date_start": "2024-06-14",
+      "date_end": "2024-07-12",
+      "value": 0.3108559122101564,
+      "unit": "NDVI",
+      "short_caption": "NDVI +0.31: Jun 14 to Jul 12"
+    },
+    {
+      "event_id": "2024-heavy_rain-1",
+      "category": "heavy_rain",
+      "date_start": "2024-05-21",
+      "date_end": "2024-05-21",
+      "value": 2.2771664173228348,
+      "unit": "inches",
+      "short_caption": "2.28 in rain on May 21; season 29.45 in"
+    },
+    {
+      "event_id": "2024-heat_extreme-1",
+      "category": "heat_extreme",
+      "date_start": "2024-08-26",
+      "date_end": "2024-08-26",
+      "value": 96.9079964,
+      "unit": "degF",
+      "short_caption": "96.9 \u00b0F on Aug 26; 1 day(s) \u2265 95 \u00b0F"
+    },
+    {
+      "event_id": "2024-dry_spell-1",
+      "category": "dry_spell",
+      "date_start": "2024-09-25",
+      "date_end": "2024-10-23",
+      "value": 29.0,
+      "unit": "days",
+      "short_caption": "29-day dry spell: Sep 25-Oct 23"
+    },
+    {
+      "event_id": "2024-frost_transition-1",
+      "category": "frost_transition",
+      "date_start": "2024-04-21",
+      "date_end": "2024-10-16",
+      "value": 0.0,
+      "unit": "degF",
+      "short_caption": "Frosts: Apr 21 to Oct 16"
+    },
+    {
+      "event_id": "2024-gdd_milestone-1",
+      "category": "gdd_milestone",
+      "date_start": "2024-08-13",
+      "date_end": "2024-08-13",
+      "value": 2000.0,
+      "unit": "degF-days",
+      "short_caption": "2,000 \u00b0F-days by Aug 13"
+    }
+  ],
+  "2025": [
+    {
+      "event_id": "2025-ndvi_peak-1",
+      "category": "ndvi_peak",
+      "date_start": "2025-08-26",
+      "date_end": "2025-08-26",
+      "value": 0.6847203177738266,
+      "unit": "NDVI",
+      "short_caption": "NDVI peak 0.685 on Aug 26"
+    },
+    {
+      "event_id": "2025-ndvi_change-1",
+      "category": "ndvi_change",
+      "date_start": "2025-08-26",
+      "date_end": "2025-09-27",
+      "value": -0.49350426482394427,
+      "unit": "NDVI",
+      "short_caption": "NDVI -0.49: Aug 26 to Sep 27"
+    },
+    {
+      "event_id": "2025-ndvi_change-2",
+      "category": "ndvi_change",
+      "date_start": "2025-06-19",
+      "date_end": "2025-07-14",
+      "value": 0.38037086389988617,
+      "unit": "NDVI",
+      "short_caption": "NDVI +0.38: Jun 19 to Jul 14"
+    },
+    {
+      "event_id": "2025-heavy_rain-1",
+      "category": "heavy_rain",
+      "date_start": "2025-07-05",
+      "date_end": "2025-07-05",
+      "value": 1.858268188976378,
+      "unit": "inches",
+      "short_caption": "1.86 in rain on Jul 05; season 29.88 in"
+    },
+    {
+      "event_id": "2025-heat_extreme-1",
+      "category": "heat_extreme",
+      "date_start": "2025-06-21",
+      "date_end": "2025-06-21",
+      "value": 96.35000000000001,
+      "unit": "degF",
+      "short_caption": "96.4 \u00b0F on Jun 21; 1 day(s) \u2265 95 \u00b0F"
+    },
+    {
+      "event_id": "2025-dry_spell-1",
+      "category": "dry_spell",
+      "date_start": "2025-05-02",
+      "date_end": "2025-05-15",
+      "value": 14.0,
+      "unit": "days",
+      "short_caption": "14-day dry spell: May 02-May 15"
+    },
+    {
+      "event_id": "2025-frost_transition-1",
+      "category": "frost_transition",
+      "date_start": "2025-04-19",
+      "date_end": "2025-04-19",
+      "value": 0.0,
+      "unit": "degF",
+      "short_caption": "Last spring frost Apr 19; no fall frost by Oct 31"
+    },
+    {
+      "event_id": "2025-gdd_milestone-1",
+      "category": "gdd_milestone",
+      "date_start": "2025-08-09",
+      "date_end": "2025-08-09",
+      "value": 2000.0,
+      "unit": "degF-days",
+      "short_caption": "2,000 \u00b0F-days by Aug 09"
+    }
+  ]
+}

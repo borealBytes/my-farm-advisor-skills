@@ -1,0 +1,198 @@
+{
+  "label": "assignment-3-season-storylines",
+  "phase": "Phase 2 dashboards",
+  "generated_at": "2026-12-18T16:45:53+00:00",
+  "field": "ia-r3",
+  "years": [
+    2021,
+    2022,
+    2023,
+    2024,
+    2025
+  ],
+  "parameters": {
+    "season_start": "04-01",
+    "season_end": "10-31",
+    "dpi": 200,
+    "figsize_inches": [
+      14.0,
+      21.0
+    ],
+    "gdd": {
+      "definition": "max(0, (min(T2M_MAX, 30 degC) + T2M_MIN) / 2 - 10 degC)",
+      "presentation": "degF-days = degC-days * 9/5",
+      "base": "10 degC = 50 degF",
+      "cap": "30 degC = 86 degF"
+    },
+    "thresholds": {
+      "ndvi_gap_days": 45,
+      "ndvi_change_abs": 0.2,
+      "heavy_rain_in": 1.0,
+      "hot_day_f": 95.0,
+      "dry_day_in": 0.01,
+      "dry_spell_min_days": 14,
+      "frost_f": 32.0,
+      "gdd_milestone_f": 2000.0
+    }
+  },
+  "inputs": [
+    {
+      "path": "eda/assignment-3-phase1/tables/season_daily_weather.csv",
+      "exists": true,
+      "bytes": 325340,
+      "mtime_utc": "2026-11-24T16:49:34+00:00",
+      "sha256": "5d053cb8c3432f0070e301545565c4e89e15ad68e9472952f079dae4f5041a17"
+    },
+    {
+      "path": "eda/assignment-3-phase1/tables/season_ndvi_observations.csv",
+      "exists": true,
+      "bytes": 16059,
+      "mtime_utc": "2026-11-24T16:49:34+00:00",
+      "sha256": "264c8cd169b47b07c664e43cdd43f832ca99d25c54d3c122c73829324b53966a"
+    },
+    {
+      "path": "eda/assignment-3-phase1/tables/season_ndvi_panel.csv",
+      "exists": true,
+      "bytes": 15690,
+      "mtime_utc": "2026-11-24T16:49:34+00:00",
+      "sha256": "129574ab37277a97c4fbe36e7156974ded38b1b2091e924e0d1868fad5a22293"
+    },
+    {
+      "path": "eda/assignment-3-phase1/tables/season_crop_history.csv",
+      "exists": true,
+      "bytes": 1071,
+      "mtime_utc": "2026-11-24T16:49:34+00:00",
+      "sha256": "aff9761c2a961c784ad674cb31204f2bf68437dc08292d9704c3ef86a887ffa6"
+    },
+    {
+      "path": "eda/assignment-3-phase1/tables/season_year_summary.csv",
+      "exists": true,
+      "bytes": 1463,
+      "mtime_utc": "2026-11-24T16:49:34+00:00",
+      "sha256": "32dd1fc89e38b6ebaf7aa3bd850dba53e93c4537303fc7015473ab8dcf3ab9d0"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "figures/fig_ia-r3_2021_season_storyline.png",
+      "bytes": 905668,
+      "sha256": "4a5480600edf725f4e4bcd743a598e798c40530516dad2e5e9608d493efdc52c"
+    },
+    {
+      "path": "figures/fig_ia-r3_2022_season_storyline.png",
+      "bytes": 856206,
+      "sha256": "201f214ae68b67e964375908c9a8522e475d8bfb91df902df74efa1df10eb94c"
+    },
+    {
+      "path": "figures/fig_ia-r3_2023_season_storyline.png",
+      "bytes": 867365,
+      "sha256": "9457aadf2feaff9cf2edf2beba62707578ba1b99d2742372da4d885d990a5c9a"
+    },
+    {
+      "path": "figures/fig_ia-r3_2024_season_storyline.png",
+      "bytes": 837883,
+      "sha256": "67225503df6fae3b11b8728c43defb4291483ddac118edb7214f4ad077752ebd"
+    },
+    {
+      "path": "figures/fig_ia-r3_2025_season_storyline.png",
+      "bytes": 840775,
+      "sha256": "788252b2b8a68f6659ebef3f1e4f4419427476b0fd55150703a2c190c5ff6834"
+    },
+    {
+      "path": "tables/event_summary.csv",
+      "bytes": 11424,
+      "sha256": "3835244f2c6bb71b1fc5923107c9e71ed20ed17bc4da4efc22c74e6ac9e76853"
+    },
+    {
+      "path": "tables/event_summary.json",
+      "bytes": 12147,
+      "sha256": "e70fc35baff83780105d8f99317aa907b4e01ea9c69f54dbe4f330c598dadf33"
+    }
+  ],
+  "validation": {
+    "status": "pass",
+    "checks": [
+      {
+        "id": "event_table_present",
+        "status": "pass",
+        "detail": "46 events in event_summary.csv"
+      },
+      {
+        "id": "events_match_tables",
+        "status": "pass",
+        "detail": "46 event rows recompute exactly from Phase 1 tables"
+      },
+      {
+        "id": "events_cover_years",
+        "status": "pass",
+        "detail": "event years: [2021, 2022, 2023, 2024, 2025]"
+      },
+      {
+        "id": "events_match_raw_values",
+        "status": "pass",
+        "detail": "46 event values audited against Phase 1 tables"
+      },
+      {
+        "id": "png_2021_readable",
+        "status": "pass",
+        "detail": "fig_ia-r3_2021_season_storyline.png: 2800x4200px, 884 KiB, pixel std 0.118"
+      },
+      {
+        "id": "png_2022_readable",
+        "status": "pass",
+        "detail": "fig_ia-r3_2022_season_storyline.png: 2800x4200px, 836 KiB, pixel std 0.113"
+      },
+      {
+        "id": "png_2023_readable",
+        "status": "pass",
+        "detail": "fig_ia-r3_2023_season_storyline.png: 2800x4200px, 847 KiB, pixel std 0.115"
+      },
+      {
+        "id": "png_2024_readable",
+        "status": "pass",
+        "detail": "fig_ia-r3_2024_season_storyline.png: 2800x4200px, 818 KiB, pixel std 0.113"
+      },
+      {
+        "id": "png_2025_readable",
+        "status": "pass",
+        "detail": "fig_ia-r3_2025_season_storyline.png: 2800x4200px, 821 KiB, pixel std 0.115"
+      },
+      {
+        "id": "summary_2021_values",
+        "status": "pass",
+        "detail": "2021: 214 weather days, 7 NDVI obs"
+      },
+      {
+        "id": "summary_2022_values",
+        "status": "pass",
+        "detail": "2022: 214 weather days, 7 NDVI obs"
+      },
+      {
+        "id": "summary_2023_values",
+        "status": "pass",
+        "detail": "2023: 214 weather days, 7 NDVI obs"
+      },
+      {
+        "id": "summary_2024_values",
+        "status": "pass",
+        "detail": "2024: 214 weather days, 7 NDVI obs"
+      },
+      {
+        "id": "summary_2025_values",
+        "status": "pass",
+        "detail": "2025: 214 weather days, 7 NDVI obs"
+      }
+    ]
+  },
+  "environment": {
+    "pandas": "3.1.1",
+    "numpy": "2.5.4",
+    "matplotlib": "3.11.2"
+  },
+  "notes": [
+    "NDVI is shown only at actual Sentinel-2 acquisition dates; no daily interpolation.",
+    "NASA POWER daily weather is modeled data, not an on-farm measurement.",
+    "Every figure annotation is backed by tables/event_summary.csv and the Phase 1 tables.",
+    "Phase 1 inputs are read-only; this renderer does not modify them."
+  ]
+}

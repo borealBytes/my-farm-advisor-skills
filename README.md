@@ -595,3 +595,76 @@ my-farm-advisor-skills/
 
 Keep edits focused, keep operational data in the runtime root, and route
 through the nearest `INDEX.md` before opening detailed workflow docs.
+
+## Assignment 3 — Field-season dashboards
+
+This branch adds the reusable single-field field-season dashboard workflow under
+[`my-farm-advisor/weather/field-season-dashboard/`](my-farm-advisor/weather/field-season-dashboard/README.md)
+and validated dashboards for field `ia-r3` in Story County, Iowa for **2021,
+2022, 2023, 2024, and 2025**. All five years passed validation; no year was
+excluded.
+
+**[Read the Assignment 3 dashboard report and summary table](reports/assignment-3/README.md)**
+
+| Year | Dominant crop | CDL purity | Dashboard |
+| --- | --- | --- | --- |
+| 2021 | Soybeans (code 5) | 97.03% | [PNG](reports/assignment-3/dashboards/ia-r3_2021_field_season_dashboard.png) |
+| 2022 | Corn (code 1) | 96.75% | [PNG](reports/assignment-3/dashboards/ia-r3_2022_field_season_dashboard.png) |
+| 2023 | Soybeans (code 5) | 97.42% | [PNG](reports/assignment-3/dashboards/ia-r3_2023_field_season_dashboard.png) |
+| 2024 | Soybeans (code 5) | 97.51% | [PNG](reports/assignment-3/dashboards/ia-r3_2024_field_season_dashboard.png) |
+| 2025 | Corn (code 1) | 97.27% | [PNG](reports/assignment-3/dashboards/ia-r3_2025_field_season_dashboard.png) |
+
+Each dashboard aligns four panels on one April 1–September 30 growing-season
+axis: field-masked Sentinel-2 NDVI scene means (actual observation dates only,
+no daily interpolation), daily NASA POWER precipitation, daily temperature and
+extremes, and cumulative GDD using
+`max(0, min((T2M_MAX + T2M_MIN) / 2, 30) − 10)` in °C-day. Dashboards include
+deterministic event annotations, evidence-based descriptive captions, and
+provenance/validation sidecars. Shared cross-year display scales keep years
+directly comparable without clipping observations.
+
+The 2019–2023 CDL tables are existing validated inputs. The additive 2024 and
+2025 farm CDL tables were derived separately using the approved
+`extract_crop_composition` methodology over cached Iowa state CDL rasters, with
+no classification inferred from NDVI and no forced rotations; existing
+Assignment 1/2 datasets and 2019–2023 CDL tables remain unchanged. Weather is
+grid-cell data, not field-measured, and captions avoid causal or yield claims.
+Dry-spell detection is outside the approved assignment scope and is not
+computed.
+
+Inputs read from the runtime data root are the `ia-r3` field boundary, daily
+NASA POWER weather CSV, Sentinel-2 manifest and referenced NDVI scenes, and the
+2021–2025 `story_east_<year>_cdl.csv` farm tables (plus cached 2024/2025 CDL
+rasters for the additive extraction). Full input paths, weather metrics, crop
+classifications, provenance hashes, validation results, and limitations are in
+the [Assignment 3 report](reports/assignment-3/README.md) and workflow
+[README](my-farm-advisor/weather/field-season-dashboard/README.md).
+
+### Run Assignment 3
+
+```bash
+export DATA_PIPELINE_DATA_ROOT=/path/to/my-farm-advisor-runtime
+
+for year in 2021 2022 2023 2024 2025; do
+  PYTHONDONTWRITEBYTECODE=1 \
+  $DATA_PIPELINE_DATA_ROOT/data-pipeline/.venv/bin/python \
+    my-farm-advisor/weather/field-season-dashboard/scripts/run_field_season_dashboard.py \
+    --field ia-r3 --year "$year" \
+    --grower ia-story-grower --farm story-east-farm \
+    --repo-output "reports/assignment-3/dashboards/ia-r3_${year}_field_season_dashboard.png"
+done
+
+# Unit tests and repository validation
+PYTHONDONTWRITEBYTECODE=1 \
+$DATA_PIPELINE_DATA_ROOT/data-pipeline/.venv/bin/python \
+  -m unittest discover \
+  -s my-farm-advisor/weather/field-season-dashboard/tests \
+  -p 'test_*.py' -v
+./scripts/validate.sh
+```
+
+Runtime outputs (canonical PNG, manifest, validation report, seasonal weather,
+NDVI observations, events, and caption) are written under
+`$DATA_PIPELINE_DATA_ROOT/data-pipeline/growers/ia-story-grower/farms/story-east-farm/fields/ia-r3/derived/dashboards/`
+so they stay outside Git. `--repo-output` copies the identical validated PNG to
+`reports/assignment-3/dashboards/`.

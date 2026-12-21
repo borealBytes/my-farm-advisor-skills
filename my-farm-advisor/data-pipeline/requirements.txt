@@ -27,6 +27,11 @@ matplotlib>=3.8
 seaborn>=0.13
 contextily>=1.6
 
+# Final-project dashboard application (environment prepared in Phase 2)
+streamlit>=1.68
+plotly>=7.2
+kaleido>=1.5
+
 # General utilities
 requests>=2.31
 beautifulsoup4>=4.12

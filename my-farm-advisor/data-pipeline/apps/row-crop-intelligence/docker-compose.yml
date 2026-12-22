@@ -1,0 +1,18 @@
+services:
+  row-crop-intelligence:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      DATA_PIPELINE_DATA_ROOT: /runtime
+    expose:
+      - "8505"
+    volumes:
+      - type: bind
+        source: /srv/row-crop-intelligence/runtime
+        target: /runtime
+        read_only: true
+    mem_limit: 1g
+    restart: unless-stopped
+    # Non-root user, Streamlit command, 8505 listener, and health check are
+    # inherited from the image's Dockerfile.

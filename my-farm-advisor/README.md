@@ -272,6 +272,7 @@ The umbrella entrypoint is [`SKILL.md`](SKILL.md). From there, the skill routes 
 | Area             | What it covers                                                         | Start here                                               |
 | ---------------- | ---------------------------------------------------------------------- | -------------------------------------------------------- |
 | Admin            | Geospatial administration and interactive map workflows                | [`admin/INDEX.md`](admin/INDEX.md)                       |
+| Data Pipeline    | Runtime setup, deterministic pipeline entrypoints, and the grower-level Row Crop Intelligence dashboard skill | [`data-pipeline/README.md`](data-pipeline/README.md) |
 | Data Sources     | Canonical rebuilds, data pipelines, and farm intelligence reporting    | [`data-sources/INDEX.md`](data-sources/INDEX.md)         |
 | EDA              | Exploratory analysis, comparisons, correlations, and time-series views | [`eda/INDEX.md`](eda/INDEX.md)                           |
 | Field Management | Boundaries, field sampling, and headlands workflows                    | [`field-management/INDEX.md`](field-management/INDEX.md) |
@@ -310,6 +311,7 @@ Examples:
 - "Generate field boundaries or map views" -> [`field-management/field-boundaries/GUIDE.md`](field-management/field-boundaries/GUIDE.md)
 - "Check weather and maturity planning" -> [`weather/INDEX.md`](weather/INDEX.md) and [`strategy/INDEX.md`](strategy/INDEX.md)
 - "Prepare a farm intelligence report" -> [`data-sources/farm-intelligence-reporting/AGENTS.md`](data-sources/farm-intelligence-reporting/AGENTS.md)
+- "Create the Row Crop Intelligence dashboard for the configured Iowa grower across all 10 fields and validate all seven views" -> [`data-pipeline/apps/row-crop-intelligence/GUIDE.md`](data-pipeline/apps/row-crop-intelligence/GUIDE.md)
 
 ## Why It Matters In This Repo
 
@@ -345,6 +347,7 @@ This skill is the main farm-specific intelligence layer. The rest of the reposit
 - DEM terrain workflows: [`terrain/dem-terrain/SKILL.md`](terrain/dem-terrain/SKILL.md)
 - Sentinel-2 workflows: [`imagery/sentinel2-imagery/GUIDE.md`](imagery/sentinel2-imagery/GUIDE.md)
 - Weather workflows: [`weather/nasa-power-weather/GUIDE.md`](weather/nasa-power-weather/GUIDE.md)
+- Row Crop Intelligence dashboard skill (grower-level across all fields; one configured Iowa grower with 10 fields, multi-grower not yet tested): [`data-pipeline/apps/row-crop-intelligence/GUIDE.md`](data-pipeline/apps/row-crop-intelligence/GUIDE.md)
 
 ## Data and Runtime Notes
 

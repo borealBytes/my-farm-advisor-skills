@@ -29,6 +29,7 @@ Use My Farm Advisor as the umbrella skill for agricultural data-science and farm
 Open the subtree index that matches the request:
 
 - [Admin](admin/INDEX.md)
+- [Data Pipeline](data-pipeline/README.md)
 - [Data Sources](data-sources/INDEX.md)
 - [EDA](eda/INDEX.md)
 - [Field Management](field-management/INDEX.md)
@@ -49,6 +50,7 @@ Open the subtree index that matches the request:
 - Use **Terrain** for DEM source policy, elevation provenance, and terrain derivatives.
 - Use **EDA** for exploration, comparisons, correlations, visualization, and time series.
 - Use **Data Sources** for canonical data rebuilds and farm-level intelligence reporting.
+- Use **Data Pipeline → Row Crop Intelligence Dashboard** ([GUIDE.md](data-pipeline/apps/row-crop-intelligence/GUIDE.md)) for the reusable grower-level Streamlit dashboard across all fields of the configured grower (seven views; read-only runtime loaders). The current app has one configured and tested Iowa grower (`ia-grower` / `iowa-demo-farm`, 10 fields); multi-grower selection is not implemented or tested. A sidebar-selected field is only a highlight/drill-down control, not the dashboard scope.
 - Use **Strategy** for maturity planning and crop-strategy decisions.
 - Use **Weather** for NASA POWER weather acquisition and downstream farm weather analysis.
 - Use **Admin** for geospatial administration and browser-based interactive map workflows.

@@ -13,6 +13,13 @@ without re-running the full pipeline:
 [references/dataset-expansion.md](references/dataset-expansion.md).
 Cross-grower field-level EDA (static figures, tables, and a reproducibility
 manifest): [../eda/field-level-eda/GUIDE.md](../eda/field-level-eda/GUIDE.md).
+Reusable grower-level Row Crop Intelligence Streamlit dashboard skill (seven
+lazy-rendered views over all fields for the configured grower, reusing the
+read-only runtime loaders): [apps/row-crop-intelligence/GUIDE.md](apps/row-crop-intelligence/GUIDE.md)
+and [apps/row-crop-intelligence/README.md](apps/row-crop-intelligence/README.md).
+The current app has one configured Iowa grower (`ia-grower` / `iowa-demo-farm`,
+10 fields); multi-grower selection is not yet implemented or tested.
+
 ## Example renders
 
 Vision-QC'd sample figures ship under [`examples/`](examples/) — one

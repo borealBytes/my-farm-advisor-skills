@@ -507,7 +507,7 @@ geneticist — gets both without us choosing their agent harness for them.
 | Soil | [`soil/INDEX.md`](my-farm-advisor/soil/INDEX.md) | SSURGO, CDL, country routing, poster cards |
 | Strategy | [`strategy/INDEX.md`](my-farm-advisor/strategy/INDEX.md) | Crop strategy and maturity planning |
 | Weather | [`weather/INDEX.md`](my-farm-advisor/weather/INDEX.md) | NASA POWER weather and derived analysis |
-| Data pipeline | [`data-pipeline/README.md`](my-farm-advisor/data-pipeline/README.md) | Country-aware ingest, per-field rendering, runtime management |
+| Data pipeline | [`data-pipeline/README.md`](my-farm-advisor/data-pipeline/README.md) | Country-aware ingest, per-field rendering, runtime management, grower-level Row Crop Intelligence dashboard skill |
 
 ### 🌱 My Farm Breeding Trial Management
 
@@ -547,6 +547,7 @@ my-farm-advisor-skills/
 | Task | Start here | Validate with |
 | --- | --- | --- |
 | Route a farm advisory request | [`my-farm-advisor/SKILL.md`](my-farm-advisor/SKILL.md) | `./scripts/validate.sh` |
+| Run the grower-level Row Crop Intelligence dashboard skill | [`my-farm-advisor/data-pipeline/apps/row-crop-intelligence/GUIDE.md`](my-farm-advisor/data-pipeline/apps/row-crop-intelligence/GUIDE.md) | Dashboard tests + `./scripts/validate.sh` |
 | Route a breeding request | [`my-farm-breeding-trial-management/SKILL.md`](my-farm-breeding-trial-management/SKILL.md) | `./scripts/validate.sh` |
 | Route a QTL request | [`my-farm-qtl-analysis/SKILL.md`](my-farm-qtl-analysis/SKILL.md) | `./scripts/validate.sh` |
 | Add/refresh an example figure | The example's own README | Render, inspect, commit to `examples/**/output/` |

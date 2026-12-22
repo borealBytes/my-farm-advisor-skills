@@ -1,0 +1,712 @@
+{
+  "audit": "phase2_readiness",
+  "generated_at_utc": "2026-12-21T20:24:37.276629Z",
+  "passed": true,
+  "check_count": 10,
+  "failed_count": 0,
+  "checks": [
+    {
+      "id": "scope_10_fields_50_field_years",
+      "description": "Exact 10 fields and 50 field-years discovered",
+      "passed": true,
+      "details": {
+        "fields": [
+          "ia-r1",
+          "ia-r2",
+          "ia-r3",
+          "ia-r4",
+          "ia-r5",
+          "ia-r6",
+          "ia-r7",
+          "ia-r8",
+          "ia-r9",
+          "ia-r10"
+        ],
+        "field_year_count": 50
+      }
+    },
+    {
+      "id": "boundary_weather_soil_ndvi_inputs_present",
+      "description": "Boundary, weather, SSURGO map, SoilGrids rasters, satellite manifests, NDVI joins and composites present for all 10 fields",
+      "passed": true,
+      "details": {
+        "missing_count": 0,
+        "missing": []
+      }
+    },
+    {
+      "id": "weather_50_complete_calendar_years",
+      "description": "50 complete calendar-year daily weather records validated",
+      "passed": true,
+      "details": {
+        "rows": 18260,
+        "errors": []
+      }
+    },
+    {
+      "id": "authoritative_cdl_composition_and_purity",
+      "description": "Authoritative 2021-2025 CDL composition covers 50 field-years with resolved dominant crops",
+      "passed": true,
+      "details": {
+        "composition_rows": 148,
+        "field_years": 50,
+        "dominant_share_min_pct": 88.7,
+        "crop_counts": {
+          "Corn": 29,
+          "Soybeans": 21
+        }
+      }
+    },
+    {
+      "id": "legacy_ndvi_crop_labels_preserved_and_resolvable",
+      "description": "Legacy r1-r5 NDVI joins remain read-only; 2024/2025 Unknown labels are resolvable from authoritative CDL",
+      "passed": true,
+      "details": {
+        "legacy_unknown_field_years": [
+          {
+            "field_slug": "ia-r1",
+            "year": 2024
+          },
+          {
+            "field_slug": "ia-r1",
+            "year": 2025
+          },
+          {
+            "field_slug": "ia-r2",
+            "year": 2024
+          },
+          {
+            "field_slug": "ia-r2",
+            "year": 2025
+          },
+          {
+            "field_slug": "ia-r3",
+            "year": 2024
+          },
+          {
+            "field_slug": "ia-r3",
+            "year": 2025
+          },
+          {
+            "field_slug": "ia-r4",
+            "year": 2024
+          },
+          {
+            "field_slug": "ia-r4",
+            "year": 2025
+          },
+          {
+            "field_slug": "ia-r5",
+            "year": 2024
+          },
+          {
+            "field_slug": "ia-r5",
+            "year": 2025
+          }
+        ]
+      }
+    },
+    {
+      "id": "soil_ssurgo_and_soilgrids_available_all_fields",
+      "description": "SSURGO horizons/summary and SoilGrids 27 band-depth stats available for all 10 fields",
+      "passed": true,
+      "details": {
+        "ssurgo_horizon_rows": 196,
+        "ssurgo_summary_rows": 10,
+        "soilgrids_rows": 270,
+        "soilgrids_bands": [
+          "bdod",
+          "cec",
+          "cfvo",
+          "clay",
+          "nitrogen",
+          "phh2o",
+          "sand",
+          "silt",
+          "soc"
+        ],
+        "soilgrids_depths": [
+          "0-5cm",
+          "5-15cm",
+          "15-30cm"
+        ]
+      }
+    },
+    {
+      "id": "ndvi_satellite_manifests_and_scene_files",
+      "description": "Sentinel and Landsat manifests cover 50 field-years and all referenced NDVI GeoTIFFs exist",
+      "passed": true,
+      "details": {
+        "sensor_counts": {
+          "sentinel": {
+            "scenes": 450,
+            "in_season_scenes": 300,
+            "missing_months_field_years": 0
+          },
+          "landsat": {
+            "scenes": 413,
+            "in_season_scenes": 273,
+            "missing_months_field_years": 19
+          }
+        },
+        "missing_scene_files": [],
+        "missing_months_field_years": 19
+      }
+    },
+    {
+      "id": "phase2_20_documented_baseline_changes",
+      "description": "Phase 2 baseline records exactly 20 documented changes, zero unexpected changes, and changed files match post-extension hashes",
+      "passed": true,
+      "details": {
+        "summary_path": "/home/coder/my-farm-advisor-runtime/data-pipeline/baselines/phase2_post_extension/summary.json",
+        "baseline_files_changed": 20,
+        "changed_files_listed": 20,
+        "unexpected_changes": [],
+        "baseline_files_missing": 0,
+        "post_extension_manifest_sha256": "67c38f49df1c535eecbfdb59463c0de2c5735c8bb457a3a8178e1da9b9f34f85",
+        "expected_manifest_sha256": "67c38f49df1c535eecbfdb59463c0de2c5735c8bb457a3a8178e1da9b9f34f85",
+        "changed_hash_mismatches": [],
+        "new_files_recorded": 3292
+      }
+    },
+    {
+      "id": "streamlit_plotly_functional_smoke",
+      "description": "Streamlit AppTest and Plotly figure construction work in the runtime environment",
+      "passed": true,
+      "details": {
+        "versions": {
+          "streamlit": "1.68.0",
+          "plotly": "7.2.0",
+          "kaleido": "1.5.2",
+          "pandas": "3.1.1",
+          "geopandas": "1.2.0",
+          "pyogrio": "0.13.0"
+        },
+        "streamlit_app_test_exceptions": 0,
+        "streamlit_titles": [
+          "readiness smoke"
+        ],
+        "plotly_figure_json_bytes": 3512,
+        "kaleido_static_image_export_tested": false
+      }
+    },
+    {
+      "id": "explicit_remaining_coverage_gaps_documented",
+      "description": "Remaining coverage gaps are explicit and documented",
+      "passed": true,
+      "details": {
+        "gap_count": 9,
+        "gap_types": [
+          "landsat_missing_months",
+          "legacy_ndvi_crop_labels",
+          "soilgrids_missing_awc",
+          "soilgrids_coarse_resolution",
+          "ssurgo_depth_and_legacy_summary",
+          "weather_grid_cell",
+          "no_yield_management_or_causal_data",
+          "assignment3_dashboard_scope",
+          "cdl_unclassified_fraction"
+        ]
+      }
+    }
+  ],
+  "versions": {
+    "streamlit": "1.68.0",
+    "plotly": "7.2.0",
+    "kaleido": "1.5.2",
+    "pandas": "3.1.1",
+    "geopandas": "1.2.0",
+    "pyogrio": "0.13.0"
+  },
+  "remaining_coverage_gaps": [
+    {
+      "gap_type": "landsat_missing_months",
+      "description": "Landsat has documented missing months for some field-years; missing months are explicit and no observations are interpolated.",
+      "field_years_affected": 19,
+      "entries": [
+        {
+          "field_slug": "ia-r1",
+          "year": 2021,
+          "sensor": "landsat",
+          "missing_months": [
+            3,
+            4,
+            6
+          ],
+          "in_season_missing_months": [
+            4,
+            6
+          ]
+        },
+        {
+          "field_slug": "ia-r1",
+          "year": 2024,
+          "sensor": "landsat",
+          "missing_months": [
+            7
+          ],
+          "in_season_missing_months": [
+            7
+          ]
+        },
+        {
+          "field_slug": "ia-r2",
+          "year": 2021,
+          "sensor": "landsat",
+          "missing_months": [
+            3,
+            4,
+            6
+          ],
+          "in_season_missing_months": [
+            4,
+            6
+          ]
+        },
+        {
+          "field_slug": "ia-r2",
+          "year": 2024,
+          "sensor": "landsat",
+          "missing_months": [
+            7
+          ],
+          "in_season_missing_months": [
+            7
+          ]
+        },
+        {
+          "field_slug": "ia-r3",
+          "year": 2021,
+          "sensor": "landsat",
+          "missing_months": [
+            3,
+            4,
+            6
+          ],
+          "in_season_missing_months": [
+            4,
+            6
+          ]
+        },
+        {
+          "field_slug": "ia-r3",
+          "year": 2024,
+          "sensor": "landsat",
+          "missing_months": [
+            7
+          ],
+          "in_season_missing_months": [
+            7
+          ]
+        },
+        {
+          "field_slug": "ia-r4",
+          "year": 2021,
+          "sensor": "landsat",
+          "missing_months": [
+            3,
+            4,
+            6
+          ],
+          "in_season_missing_months": [
+            4,
+            6
+          ]
+        },
+        {
+          "field_slug": "ia-r4",
+          "year": 2024,
+          "sensor": "landsat",
+          "missing_months": [
+            7
+          ],
+          "in_season_missing_months": [
+            7
+          ]
+        },
+        {
+          "field_slug": "ia-r5",
+          "year": 2021,
+          "sensor": "landsat",
+          "missing_months": [
+            3,
+            4
+          ],
+          "in_season_missing_months": [
+            4
+          ]
+        },
+        {
+          "field_slug": "ia-r6",
+          "year": 2021,
+          "sensor": "landsat",
+          "missing_months": [
+            3,
+            4,
+            6
+          ],
+          "in_season_missing_months": [
+            4,
+            6
+          ]
+        },
+        {
+          "field_slug": "ia-r6",
+          "year": 2024,
+          "sensor": "landsat",
+          "missing_months": [
+            7
+          ],
+          "in_season_missing_months": [
+            7
+          ]
+        },
+        {
+          "field_slug": "ia-r7",
+          "year": 2021,
+          "sensor": "landsat",
+          "missing_months": [
+            3,
+            4,
+            6
+          ],
+          "in_season_missing_months": [
+            4,
+            6
+          ]
+        },
+        {
+          "field_slug": "ia-r7",
+          "year": 2024,
+          "sensor": "landsat",
+          "missing_months": [
+            7
+          ],
+          "in_season_missing_months": [
+            7
+          ]
+        },
+        {
+          "field_slug": "ia-r8",
+          "year": 2021,
+          "sensor": "landsat",
+          "missing_months": [
+            3,
+            4
+          ],
+          "in_season_missing_months": [
+            4
+          ]
+        },
+        {
+          "field_slug": "ia-r8",
+          "year": 2024,
+          "sensor": "landsat",
+          "missing_months": [
+            7
+          ],
+          "in_season_missing_months": [
+            7
+          ]
+        },
+        {
+          "field_slug": "ia-r9",
+          "year": 2021,
+          "sensor": "landsat",
+          "missing_months": [
+            3,
+            4,
+            6
+          ],
+          "in_season_missing_months": [
+            4,
+            6
+          ]
+        },
+        {
+          "field_slug": "ia-r9",
+          "year": 2024,
+          "sensor": "landsat",
+          "missing_months": [
+            7
+          ],
+          "in_season_missing_months": [
+            7
+          ]
+        },
+        {
+          "field_slug": "ia-r10",
+          "year": 2021,
+          "sensor": "landsat",
+          "missing_months": [
+            3,
+            4,
+            6
+          ],
+          "in_season_missing_months": [
+            4,
+            6
+          ]
+        },
+        {
+          "field_slug": "ia-r10",
+          "year": 2024,
+          "sensor": "landsat",
+          "missing_months": [
+            7
+          ],
+          "in_season_missing_months": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "gap_type": "legacy_ndvi_crop_labels",
+      "description": "Existing r1-r5 NDVI joins retain historical Unknown labels for 2024/2025; Phase 3 resolves crop labels only in the integrated field-year master without rewriting NDVI outputs.",
+      "field_years_affected": 10,
+      "entries": [
+        {
+          "field_slug": "ia-r1",
+          "year": 2024
+        },
+        {
+          "field_slug": "ia-r1",
+          "year": 2025
+        },
+        {
+          "field_slug": "ia-r2",
+          "year": 2024
+        },
+        {
+          "field_slug": "ia-r2",
+          "year": 2025
+        },
+        {
+          "field_slug": "ia-r3",
+          "year": 2024
+        },
+        {
+          "field_slug": "ia-r3",
+          "year": 2025
+        },
+        {
+          "field_slug": "ia-r4",
+          "year": 2024
+        },
+        {
+          "field_slug": "ia-r4",
+          "year": 2025
+        },
+        {
+          "field_slug": "ia-r5",
+          "year": 2024
+        },
+        {
+          "field_slug": "ia-r5",
+          "year": 2025
+        }
+      ]
+    },
+    {
+      "gap_type": "soilgrids_missing_awc",
+      "description": "SoilGrids release has no available-water-capacity band; no AWC value is imputed for SoilGrids."
+    },
+    {
+      "gap_type": "soilgrids_coarse_resolution",
+      "description": "SoilGrids is 250 m gridded data for 0-5, 5-15, and 15-30 cm only; it is not merged with SSURGO properties."
+    },
+    {
+      "gap_type": "ssurgo_depth_and_legacy_summary",
+      "description": "SSURGO horizons are scoped to hzdept_r < 30 cm; legacy summary is unweighted and its ph_constraint/erosion_risk placeholders are excluded from Phase 3 integrated output."
+    },
+    {
+      "gap_type": "weather_grid_cell",
+      "description": "Weather is NASA POWER grid-cell data, not field-measured weather."
+    },
+    {
+      "gap_type": "no_yield_management_or_causal_data",
+      "description": "No yield, management/input history, causal claims, or composite soil-health score are included."
+    },
+    {
+      "gap_type": "assignment3_dashboard_scope",
+      "description": "Rendered Assignment 3 field-season dashboards exist only for ia-r3; other fields have NDVI composites/cards/joins but no rendered field-season dashboard artifacts."
+    },
+    {
+      "gap_type": "cdl_unclassified_fraction",
+      "description": "CDL composition shares sum to 97.89-99.90% per field-year; the remainder is retained as explicit crop_unclassified_pct rather than reassigned."
+    }
+  ],
+  "per_field_availability": {
+    "ia-r1": {
+      "boundary": true,
+      "weather": true,
+      "ssurgo_map": true,
+      "sentinel_manifest": true,
+      "landsat_manifest": true,
+      "ndvi_join_rows": 5,
+      "ndvi_composite_tifs": 5,
+      "soilgrids_rasters": 27,
+      "ndvi_card_statuses": {
+        "corn": "available",
+        "soybean": "available",
+        "corn_peak_95": "available",
+        "soybean_peak_95": "available",
+        "current_season_cumulative": "available"
+      }
+    },
+    "ia-r2": {
+      "boundary": true,
+      "weather": true,
+      "ssurgo_map": true,
+      "sentinel_manifest": true,
+      "landsat_manifest": true,
+      "ndvi_join_rows": 5,
+      "ndvi_composite_tifs": 5,
+      "soilgrids_rasters": 27,
+      "ndvi_card_statuses": {
+        "corn": "available",
+        "soybean": "available",
+        "corn_peak_95": "available",
+        "soybean_peak_95": "available",
+        "current_season_cumulative": "available"
+      }
+    },
+    "ia-r3": {
+      "boundary": true,
+      "weather": true,
+      "ssurgo_map": true,
+      "sentinel_manifest": true,
+      "landsat_manifest": true,
+      "ndvi_join_rows": 5,
+      "ndvi_composite_tifs": 5,
+      "soilgrids_rasters": 27,
+      "ndvi_card_statuses": {
+        "corn": "available",
+        "soybean": "available",
+        "corn_peak_95": "available",
+        "soybean_peak_95": "available",
+        "current_season_cumulative": "available"
+      }
+    },
+    "ia-r4": {
+      "boundary": true,
+      "weather": true,
+      "ssurgo_map": true,
+      "sentinel_manifest": true,
+      "landsat_manifest": true,
+      "ndvi_join_rows": 5,
+      "ndvi_composite_tifs": 5,
+      "soilgrids_rasters": 27,
+      "ndvi_card_statuses": {
+        "corn": "available",
+        "soybean": "available",
+        "corn_peak_95": "available",
+        "soybean_peak_95": "available",
+        "current_season_cumulative": "available"
+      }
+    },
+    "ia-r5": {
+      "boundary": true,
+      "weather": true,
+      "ssurgo_map": true,
+      "sentinel_manifest": true,
+      "landsat_manifest": true,
+      "ndvi_join_rows": 5,
+      "ndvi_composite_tifs": 5,
+      "soilgrids_rasters": 27,
+      "ndvi_card_statuses": {
+        "corn": "available",
+        "soybean": "available",
+        "corn_peak_95": "available",
+        "soybean_peak_95": "available",
+        "current_season_cumulative": "available"
+      }
+    },
+    "ia-r6": {
+      "boundary": true,
+      "weather": true,
+      "ssurgo_map": true,
+      "sentinel_manifest": true,
+      "landsat_manifest": true,
+      "ndvi_join_rows": 5,
+      "ndvi_composite_tifs": 5,
+      "soilgrids_rasters": 27,
+      "ndvi_card_statuses": {
+        "corn": "available",
+        "soybean": "available",
+        "corn_peak_95": "available",
+        "soybean_peak_95": "available",
+        "current_season_cumulative": "available"
+      }
+    },
+    "ia-r7": {
+      "boundary": true,
+      "weather": true,
+      "ssurgo_map": true,
+      "sentinel_manifest": true,
+      "landsat_manifest": true,
+      "ndvi_join_rows": 5,
+      "ndvi_composite_tifs": 5,
+      "soilgrids_rasters": 27,
+      "ndvi_card_statuses": {
+        "corn": "available",
+        "soybean": "available",
+        "corn_peak_95": "available",
+        "soybean_peak_95": "available",
+        "current_season_cumulative": "available"
+      }
+    },
+    "ia-r8": {
+      "boundary": true,
+      "weather": true,
+      "ssurgo_map": true,
+      "sentinel_manifest": true,
+      "landsat_manifest": true,
+      "ndvi_join_rows": 5,
+      "ndvi_composite_tifs": 5,
+      "soilgrids_rasters": 27,
+      "ndvi_card_statuses": {
+        "corn": "available",
+        "soybean": "available",
+        "corn_peak_95": "available",
+        "soybean_peak_95": "available",
+        "current_season_cumulative": "available"
+      }
+    },
+    "ia-r9": {
+      "boundary": true,
+      "weather": true,
+      "ssurgo_map": true,
+      "sentinel_manifest": true,
+      "landsat_manifest": true,
+      "ndvi_join_rows": 5,
+      "ndvi_composite_tifs": 5,
+      "soilgrids_rasters": 27,
+      "ndvi_card_statuses": {
+        "corn": "available",
+        "soybean": "available",
+        "corn_peak_95": "available",
+        "soybean_peak_95": "available",
+        "current_season_cumulative": "available"
+      }
+    },
+    "ia-r10": {
+      "boundary": true,
+      "weather": true,
+      "ssurgo_map": true,
+      "sentinel_manifest": true,
+      "landsat_manifest": true,
+      "ndvi_join_rows": 5,
+      "ndvi_composite_tifs": 5,
+      "soilgrids_rasters": 27,
+      "ndvi_card_statuses": {
+        "corn": "available",
+        "soybean": "available",
+        "corn_peak_95": "available",
+        "soybean_peak_95": "available",
+        "current_season_cumulative": "available"
+      }
+    }
+  }
+}

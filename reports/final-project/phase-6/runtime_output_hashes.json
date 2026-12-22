@@ -1,0 +1,242 @@
+{
+  "schema_version": "2.0",
+  "phase": "phase-6-corrected-sentinel2-dashboard",
+  "data_version": "phase6",
+  "scope": {
+    "grower_slug": "ia-story-grower",
+    "farm_slug": "story-east-farm",
+    "fields": [
+      "ia-r1",
+      "ia-r2",
+      "ia-r3",
+      "ia-r4",
+      "ia-r5",
+      "ia-r6",
+      "ia-r7",
+      "ia-r8",
+      "ia-r9",
+      "ia-r10"
+    ],
+    "years": [
+      2021,
+      2022,
+      2023,
+      2024,
+      2025
+    ]
+  },
+  "generated_at_utc": "2026-12-22T01:47:13Z",
+  "file_count": 42,
+  "files": [
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/daily_weather.csv",
+      "bytes": 4077938,
+      "sha256": "9fb9cc7527bd39efc308a8aea2c2d3a9ba6b20f203ac095a47b62fe19af14acb"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/data_coverage_by_field_year.csv",
+      "bytes": 16775,
+      "sha256": "506c5fdbb0b273ead4dabd2f3d3c8adfeb5412e0b919bb8fc272ed59ce3fdec9"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/data_coverage_manifest.json",
+      "bytes": 90353,
+      "sha256": "e1eb83642c3f13d2ee3cc0db0159727f69c5ce92e3b51cbc5bbf218db6d860ce"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/field_master.csv",
+      "bytes": 7518,
+      "sha256": "851e15e8d2e4425b634457cd98a559bab42b08b22b76a839d7445f25894f0b0a"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/field_master.geojson",
+      "bytes": 47285,
+      "sha256": "5578dc5d0122fbb9af09ac7390955a3597416bbe1c484d4eb541587ff20626a5"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/field_year_master.csv",
+      "bytes": 52004,
+      "sha256": "ae7ef38d32f6a7a9372fbacbff0fa4680368a2f2719e3eaf82b9f8b1ff84c54b"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/ndvi_observations.csv",
+      "bytes": 613156,
+      "sha256": "746ab328abfa510c62672877d57048e4a22f5499672d5d532992bb3f5b220374"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/soil_properties.csv",
+      "bytes": 1000211,
+      "sha256": "6f71d67365d7d34e087247bc17ed7ea8baf478120e3e2bfe6d9accd602a50000"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/soil_ssurgo_summary.csv",
+      "bytes": 2122,
+      "sha256": "c1e4c9c6f6fd3c78742092a15c931c9ebe3b3b45405d02b008974bd33f6aa054"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/validation_report.json",
+      "bytes": 30780,
+      "sha256": "2ef11b6118dd3462b3c4a1c9f86a77376d4225edc81556ace7914bc87c92aea8"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/analytics_manifest.json",
+      "bytes": 71244,
+      "sha256": "f872deab016ae29583b324dada04d1797d949341eff1f27fc958afe4741ef199"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/annual_crop_distribution.csv",
+      "bytes": 1183,
+      "sha256": "c1c545b6c82d84d2189fd0e9a34a747991ae3aa2a0fbeb1f5256a16290525634"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/crop_composition_summary.csv",
+      "bytes": 392,
+      "sha256": "6156fad3247645d58b5ccad957f8d0fc08b90fc9707f9b02341065f7f4b31cd9"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/farm_benchmark_averages.csv",
+      "bytes": 14479,
+      "sha256": "ce2b792215b18b7a3d739e1b623026bb7f0d3aeb13c5fcef16d67bb7cc85b2b3"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/farm_summary.json",
+      "bytes": 137089,
+      "sha256": "bead545d200ce7d1492a5e547658d11845bc0a9fcca54f14beed1761025d416e"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/field_benchmark_metrics.csv",
+      "bytes": 172297,
+      "sha256": "1ebcb54db417dadb8c692dcaa1c35faa6ca606f86eb2128a2516ad3faabad101"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/field_crop_rotation_history.csv",
+      "bytes": 1828,
+      "sha256": "0995ee024be13395cdcf8796b0ce57dc3b2f21d07cec0ac00ad05a2ac390ffb7"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/field_overview.csv",
+      "bytes": 3884,
+      "sha256": "7d64e0e469fa586358a83f6e715dfdf243bb685a9143667334820b6cb2e51030"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/field_year_crop_rotation.csv",
+      "bytes": 5574,
+      "sha256": "f86a822d3a7d0305bc2969a2924413e7b18726604f0be084dc6dd1a863d474b8"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/insights.csv",
+      "bytes": 41990,
+      "sha256": "2b7ec728885e0f4cf30fc3f48d78644b1c04b107d3ffdcedcda32c4e1f7d0723"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/insights.json",
+      "bytes": 56358,
+      "sha256": "bb79af60f0f6d7a31d440667ad292c5d93a117e5ecce79535611c9d9ebc31274"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/missing_data_notices.csv",
+      "bytes": 49799,
+      "sha256": "9b80ecd944c68d4b8af04360f39a5724d82c0d43adc74084abcabc63bee3de18"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/ndvi_consecutive_changes.csv",
+      "bytes": 175994,
+      "sha256": "b8132ee57825fa00e9f1964db0cf53811d9d05c5c763561c60a60ae6accf963b"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/ndvi_farm_year_sensor_summary.csv",
+      "bytes": 2123,
+      "sha256": "6e8dc423962989e4f8fff734945edf15a2bb5bb96a53b851718f26cb9282c9f3"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/ndvi_field_sensor_summary.csv",
+      "bytes": 3480,
+      "sha256": "9fcf930174fded3a1ed1bbcd94458ea7176b364fc85d4396d72bc08f807f5cff"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/ndvi_field_year_sensor_summary.csv",
+      "bytes": 46726,
+      "sha256": "8233e34980afcb66af8b3b2ddbf600a2c982a12d6e9f7c079fee0b746bdd9e58"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/ndvi_historical_comparisons.csv",
+      "bytes": 43769,
+      "sha256": "4f6a0365ee34bd2af47744168a401882dd07afb7d299b2b8a055d40a6159837c"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soil_awc_availability.csv",
+      "bytes": 643,
+      "sha256": "9a9d909e1830670d7f109c3b15d3a610bc6f61e2ef8e1393afd45684417065e9"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soil_farm_summary.csv",
+      "bytes": 19962,
+      "sha256": "a5c4afc2e34c08afbd0246f52812162522721c9260ed4bdf383be1134bbf3236"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soil_ssurgo_depth_profile.csv",
+      "bytes": 254328,
+      "sha256": "4809a3bb137401e3ca3caeb7fbf600665c6613e8e7e40613256ef93fc737b0c2"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soil_ssurgo_drainage_farm_summary.csv",
+      "bytes": 2737,
+      "sha256": "04094b443ea9e143dc1a42df4a49a75129a45aa075cda960c61014e13ec3d060"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soil_ssurgo_drainage_summary.csv",
+      "bytes": 16739,
+      "sha256": "b6f3c15e40fb9c370a104fbaea668303a2d5a99601880f3f1f36349e1e09b84f"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soil_ssurgo_field_property_summary.csv",
+      "bytes": 42175,
+      "sha256": "6628748871ddbc0578d666c562ac7d2ca316f56bcf8d1016a35b53f00d5ac576"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soil_ssurgo_map_unit_composition.csv",
+      "bytes": 12787,
+      "sha256": "716c0b2fde21aa4ef09825cb6a5e2cc12baf4e5775a5dbbf4d493868c7b5c118"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soilgrids_0_30cm_summary.csv",
+      "bytes": 40057,
+      "sha256": "d38903312890b02eedc87a79915a0144d7236518dd1141e5443f10775ce73f85"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soilgrids_depth_profile.csv",
+      "bytes": 128550,
+      "sha256": "275bb62e467759d078e3f342f43b74f12187a65c9b80559760da318141898148"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/validation_report.json",
+      "bytes": 37287,
+      "sha256": "80c3b80256e7e5511a9b13055c60f49b4160184c54f0aa75561f8efd34556023"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/weather_event_days.csv",
+      "bytes": 466089,
+      "sha256": "0f513252382a135ca62a349f143b4621996ee7f07372940cfd6912a0fb26f439"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/weather_farm_period_summary.csv",
+      "bytes": 2432,
+      "sha256": "46928735aeaad05312317c7ee78a885278bd2ef4dbe8e9336efcbe78fce2d333"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/weather_farm_year_summary.csv",
+      "bytes": 4535,
+      "sha256": "7686638d31fe35a63629cc201d79ff65e5fd5bf0df633427910171124f2ee11c"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/weather_field_year_metrics.csv",
+      "bytes": 20639,
+      "sha256": "c8e1a0bbd43972d38b91634dd01f2f896be3dbd5bce135647c68e00ff6a77a76"
+    },
+    {
+      "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/weather_historical_comparisons.csv",
+      "bytes": 113416,
+      "sha256": "4b8955468648da9c1e2f275a65276572ee1d2b2d39c2f391af44200ff5df5ec4"
+    }
+  ]
+}

@@ -1,0 +1,281 @@
+{
+  "phase": "phase-3-integrated-agricultural-data-model",
+  "generated_at_utc": "2026-12-21T20:31:18Z",
+  "validation_passed": true,
+  "check_count": 16,
+  "failed_count": 0,
+  "checks": [
+    {
+      "id": "all_output_files_exist",
+      "passed": true
+    },
+    {
+      "id": "manifest_output_hashes_match_files",
+      "passed": true
+    },
+    {
+      "id": "manifest_required_sections_and_units",
+      "passed": true
+    },
+    {
+      "id": "manifest_scope_matches_config",
+      "passed": true
+    },
+    {
+      "id": "field_master_geometry_acreage_identifiers",
+      "passed": true
+    },
+    {
+      "id": "field_year_master_exact_50_unique",
+      "passed": true
+    },
+    {
+      "id": "crop_classification_cdl_purity_resolution",
+      "passed": true
+    },
+    {
+      "id": "ndvi_legacy_join_integrity",
+      "passed": true
+    },
+    {
+      "id": "weather_metrics_units_calendar",
+      "passed": true
+    },
+    {
+      "id": "ndvi_dates_sensors_quality_flags",
+      "passed": true
+    },
+    {
+      "id": "soil_properties_static_depth_units_coverage",
+      "passed": true
+    },
+    {
+      "id": "soil_ssurgo_summary_no_placeholders",
+      "passed": true
+    },
+    {
+      "id": "static_soil_separate_from_annual_observations",
+      "passed": true
+    },
+    {
+      "id": "join_integrity_and_explicit_missing_indicators",
+      "passed": true
+    },
+    {
+      "id": "prior_assignments_preserved_and_baseline_unchanged",
+      "passed": true
+    },
+    {
+      "id": "reproducible_deterministic_outputs",
+      "passed": true
+    }
+  ],
+  "outputs": {
+    "field_master_geojson": {
+      "rows": 10,
+      "bytes": 47285,
+      "sha256": "5578dc5d0122fbb9af09ac7390955a3597416bbe1c484d4eb541587ff20626a5",
+      "primary_key": "field_slug"
+    },
+    "field_master_csv": {
+      "rows": 10,
+      "bytes": 7518,
+      "sha256": "851e15e8d2e4425b634457cd98a559bab42b08b22b76a839d7445f25894f0b0a",
+      "primary_key": "field_slug"
+    },
+    "field_year_master_csv": {
+      "rows": 50,
+      "bytes": 52004,
+      "sha256": "f8cd95ca0fd6f81b849184ce86f27162d908fcb0da10f549b54c9c733728b35c",
+      "primary_key": "field_slug+year"
+    },
+    "daily_weather_csv": {
+      "rows": 18260,
+      "bytes": 4077938,
+      "sha256": "9fb9cc7527bd39efc308a8aea2c2d3a9ba6b20f203ac095a47b62fe19af14acb",
+      "primary_key": "field_slug+date"
+    },
+    "ndvi_observations_csv": {
+      "rows": 863,
+      "bytes": 388297,
+      "sha256": "31668264c26ce7f8a600dd76d1cf735ce429545a0dba37c9322c571dc250eaa2",
+      "primary_key": "field_slug+sensor+scene_date+scene_id"
+    },
+    "soil_properties_csv": {
+      "rows": 1838,
+      "bytes": 1000211,
+      "sha256": "6f71d67365d7d34e087247bc17ed7ea8baf478120e3e2bfe6d9accd602a50000",
+      "primary_key": "soil_record_id"
+    },
+    "soil_ssurgo_summary_csv": {
+      "rows": 10,
+      "bytes": 2122,
+      "sha256": "c1e4c9c6f6fd3c78742092a15c931c9ebe3b3b45405d02b008974bd33f6aa054",
+      "primary_key": "field_slug"
+    },
+    "coverage_by_field_year_csv": {
+      "rows": 50,
+      "bytes": 16775,
+      "sha256": "506c5fdbb0b273ead4dabd2f3d3c8adfeb5412e0b919bb8fc272ed59ce3fdec9",
+      "primary_key": "field_slug+year"
+    }
+  },
+  "coverage": {
+    "fields": 10,
+    "field_years": 50,
+    "years": [
+      2021,
+      2022,
+      2023,
+      2024,
+      2025
+    ],
+    "crop_counts": {
+      "Corn": 29,
+      "Soybeans": 21
+    },
+    "dominant_share_min_pct": 88.7,
+    "composition_pct_sum_range": [
+      97.89,
+      99.9
+    ],
+    "legacy_unknown_resolved": 10,
+    "weather_rows": 18260,
+    "weather_growing_season_rows": 9150,
+    "ndvi_sensors": {
+      "sentinel": {
+        "scenes": 450,
+        "in_season_scenes": 300,
+        "in_season_eligible_scenes": 282,
+        "quality_flag_counts": {
+          "low_valid_fraction": 46,
+          "no_valid_pixels": 3,
+          "ok": 401
+        },
+        "missing_months_field_years": 0
+      },
+      "landsat": {
+        "scenes": 413,
+        "in_season_scenes": 273,
+        "in_season_eligible_scenes": 219,
+        "quality_flag_counts": {
+          "low_valid_fraction": 83,
+          "no_valid_pixels": 5,
+          "ok": 325
+        },
+        "missing_months_field_years": 19
+      }
+    },
+    "soil_sources": {
+      "soilgrids_250m": {
+        "long_property_rows": 270,
+        "fields": 10,
+        "properties": [
+          "bulk_density",
+          "cec",
+          "clay",
+          "coarse_fragments_volume",
+          "ph_h2o_1to2_5",
+          "sand",
+          "silt",
+          "soil_organic_carbon",
+          "total_nitrogen"
+        ],
+        "depth_labels": [
+          "0-5cm",
+          "15-30cm",
+          "5-15cm"
+        ]
+      },
+      "ssurgo": {
+        "long_property_rows": 1568,
+        "fields": 10,
+        "properties": [
+          "available_water_capacity_ratio",
+          "bulk_density_third_bar",
+          "cec_ph7",
+          "clay",
+          "organic_matter",
+          "ph_1to1_water",
+          "sand",
+          "silt"
+        ],
+        "depth_labels": [
+          "0-15cm",
+          "0-18cm",
+          "0-20cm",
+          "0-23cm",
+          "0-25cm",
+          "0-28cm",
+          "0-38cm",
+          "0-71cm",
+          "15-46cm",
+          "15-97cm",
+          "18-43cm",
+          "20-140cm",
+          "20-36cm",
+          "20-38cm",
+          "20-40cm",
+          "20-41cm",
+          "20-51cm",
+          "20-58cm",
+          "20-61cm",
+          "20-81cm",
+          "20-84cm",
+          "23-112cm",
+          "23-30cm",
+          "23-35cm",
+          "23-38cm",
+          "23-41cm",
+          "23-61cm",
+          "23-86cm",
+          "23-91cm",
+          "25-43cm",
+          "25-51cm",
+          "25-53cm",
+          "28-58cm"
+        ]
+      }
+    },
+    "explicit_annual_gap_field_years": 38,
+    "static_gap_types": [
+      "soilgrids_missing_property",
+      "soilgrids_resolution",
+      "ssurgo_depth_scope",
+      "ssurgo_legacy_summary",
+      "weather_grid_cell",
+      "scope_not_included",
+      "assignment3_dashboards"
+    ]
+  },
+  "preservation": {
+    "baseline_file_count": 10584,
+    "verification_mode": "sha256_all",
+    "sha256_recomputed_count": 10584,
+    "baseline_files_changed": 0,
+    "baseline_files_missing": 0,
+    "new_files_total": 10,
+    "expected_new_files": 10,
+    "unexpected_new_files": [],
+    "preserved": true
+  },
+  "reproducibility_passed": true,
+  "phase2_readiness": {
+    "passed": true,
+    "check_count": 10,
+    "failed_count": 0,
+    "remaining_gap_count": 9
+  },
+  "limitations": [
+    "Static soil properties are reported separately from annual weather, crop, and NDVI observations; no soil value is assigned a year.",
+    "SSURGO and SoilGrids rows are kept distinguishable by soil_source, property, depth, unit, and aggregation level; overlapping properties are not merged or averaged across sources.",
+    "SSURGO horizons come from the existing workflow scope of horizons with top depth < 30 cm (horizon bottoms may extend deeper); SSURGO summary rows retain the existing pipeline aggregation and exclude legacy placeholder ph_constraint/erosion_risk columns.",
+    "SoilGrids is a 250 m global gridded product covering 0-5 cm, 5-15 cm, and 15-30 cm depths for nine bands; it has no available-water-capacity band and is coarser than SSURGO map units.",
+    "Landsat scenes are missing in documented months for some field-years; missing months are recorded explicitly and no observations or zero values are fabricated.",
+    "Sentinel-2 and Landsat NDVI observations remain separate by sensor identity; composite rasters are existing additive outputs and were not rewritten.",
+    "Legacy r1-r5 NDVI join tables retain historical 2024/2025 Unknown crop labels; the integrated field-year master resolves crop labels from story_east_cdl_2021_2025_full_composition.csv without rewriting NDVI outputs or duplicating field-year rows.",
+    "No yield estimate, management claim, causal claim, or composite soil-health score is created.",
+    "Weather is NASA POWER grid-cell data, not field-measured weather.",
+    "The runtime farm.json display_name is 'Default Farm'; the dashboard configuration supplies the display label 'Story East Farm'."
+  ]
+}

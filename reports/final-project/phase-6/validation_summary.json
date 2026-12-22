@@ -1,0 +1,775 @@
+{
+  "validation": "phase6_corrected_sentinel2_dashboard",
+  "generated_at_utc": "2026-12-22T02:00:11Z",
+  "passed": true,
+  "check_count": 14,
+  "failed_count": 0,
+  "failed_check_ids": [],
+  "checks": [
+    {
+      "id": "dashboard_files_and_docs_present",
+      "description": "Phase 6 corrected-Sentinel-2 app, dashboard data/chart/validation modules, tests, validation script, docs, investigation/validation/reproducibility reports, and runtime snapshot are present, non-empty, and syntactically valid",
+      "passed": true,
+      "details": {
+        "errors": [],
+        "required_file_count": 15
+      }
+    },
+    {
+      "id": "phase6_corrected_runtime_outputs_unchanged",
+      "description": "All 42 approved Phase 6 corrected-Sentinel-2 runtime outputs match the recorded Phase 6 runtime snapshot and manifest SHA-256/byte-size records; integrated and analytics validation reports remain passed 18/18 and 11/11 and carry correction provenance",
+      "passed": true,
+      "details": {
+        "errors": [],
+        "runtime_output_count": 42,
+        "integrated_count": 10,
+        "analytics_count": 32,
+        "snapshot_file_count": 42,
+        "snapshot_path": "/home/coder/workspace/my-farm-advisor-skills-assignment-1/reports/final-project/phase-6/runtime_output_hashes.json",
+        "integrated_manifest_outputs_checked": 8,
+        "analytics_manifest_outputs_checked": 30,
+        "integrated_validation": {
+          "status": "passed",
+          "report_path": "validation_report.json",
+          "validated_at_utc": "2026-12-22T01:43:16Z",
+          "check_count": 18,
+          "failed_count": 0,
+          "failed_check_ids": [],
+          "preservation_checked": true,
+          "reproducibility_checked": true
+        },
+        "analytics_validation": {
+          "status": "passed",
+          "report_path": "validation_report.json",
+          "validated_at_utc": "2026-12-22T01:47:10Z",
+          "check_count": 11,
+          "failed_count": 0,
+          "failed_check_ids": [],
+          "preservation_checked": true,
+          "reproducibility_checked": true
+        }
+      }
+    },
+    {
+      "id": "prior_assignments_and_baseline_preserved",
+      "description": "Phase 2 baseline manifest is unchanged, all 10,584 baseline runtime files are preserved, no unexpected runtime files exist, the 42 approved Phase 3/4 outputs and 42 separately versioned Phase 6 corrected outputs (84 total) are the only new runtime files, and Assignment 3 ia-r3 artifacts remain",
+      "passed": true,
+      "details": {
+        "errors": [],
+        "baseline_manifest_sha256": "67c38f49df1c535eecbfdb59463c0de2c5735c8bb457a3a8178e1da9b9f34f85",
+        "expected_manifest_sha256": "67c38f49df1c535eecbfdb59463c0de2c5735c8bb457a3a8178e1da9b9f34f85",
+        "baseline_file_count": 10584,
+        "baseline_files_changed": 0,
+        "baseline_files_missing": 0,
+        "new_files_total": 84,
+        "expected_new_files": 84,
+        "all_approved_new_files_total": 84,
+        "unexpected_new_files": [],
+        "expected_new_prefixes": [
+          "growers/ia-story-grower/farms/story-east-farm/derived/integrated/",
+          "growers/ia-story-grower/farms/story-east-farm/derived/analytics/",
+          "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/",
+          "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/"
+        ],
+        "verification_mode": "sha256_all",
+        "sha256_recomputed_count": 10584,
+        "assignment3_ia_r3_artifacts_present": true
+      }
+    },
+    {
+      "id": "dashboard_scope_and_filters",
+      "description": "Dashboard loads exact 10 fields, 5 years, 50 field-years, 863 NDVI observations, 1,838 soil rows, and 50 coverage rows; grower/farm/field/year filters, all-fields option, and invalid-filter rejection work across every view",
+      "passed": true,
+      "details": {
+        "errors": [],
+        "fields": [
+          "ia-r1",
+          "ia-r2",
+          "ia-r3",
+          "ia-r4",
+          "ia-r5",
+          "ia-r6",
+          "ia-r7",
+          "ia-r8",
+          "ia-r9",
+          "ia-r10"
+        ],
+        "years": [
+          2021,
+          2022,
+          2023,
+          2024,
+          2025
+        ],
+        "field_year_count": 50
+      }
+    },
+    {
+      "id": "overview_crop_rotation_and_insights",
+      "description": "Farm overview acreage, field counts, crop composition, annual distribution, rotation metrics, and descriptive insight selection match the validated Phase 4 analytical outputs",
+      "passed": true,
+      "details": {
+        "errors": [],
+        "total_area_acres": 3178.518426,
+        "total_area_ha": 1286.3007699999998,
+        "crop_field_year_counts": {
+          "Corn": 29,
+          "Soybeans": 21
+        },
+        "rotation": {
+          "fields": 10,
+          "transitions": 40,
+          "changed": 33,
+          "same": 7,
+          "change_pct": 82.5,
+          "longest_same_crop_run": 4,
+          "crop_changes_total": 33
+        }
+      }
+    },
+    {
+      "id": "weather_climate_views",
+      "description": "Weather summary cards, acreage-weighted comparisons, full-calendar daily charts, cumulative GDD, extreme-event days, and historical comparisons match validated Phase 4 metrics and identify NASA POWER grid-cell data",
+      "passed": true,
+      "details": {
+        "errors": [],
+        "weather_2025_field_count_mean": {
+          "precip_total_mm": 712.70015,
+          "mean_temp_c": 19.18455,
+          "gdd_total_c_day": 1729.7550000000003,
+          "heavy_precip_days": 8.0,
+          "hot_days_ge_30c": 25.0,
+          "extreme_heat_days_ge_35c": 0.0,
+          "frost_days_le_0c": 6.5
+        },
+        "weather_2025_acreage_weighted": {
+          "precip_total_mm": 712.6395,
+          "mean_temp_c": 19.1911,
+          "gdd_total_c_day": 1730.9936
+        },
+        "daily_rows_2025": 365,
+        "event_day_rows": 3425
+      }
+    },
+    {
+      "id": "ndvi_sensor_separation_and_scaling_audit",
+      "description": "Phase 6 NDVI views keep Sentinel-2 and Landsat strictly separate, use eligible Apr 1-Sep 30 actual observation dates, leave ia-r8 Landsat missing, display metadata-verified corrected Sentinel-2 values, retain the low ia-r8 2024 observations, and document correction provenance before displaying Landsat",
+      "passed": true,
+      "details": {
+        "errors": [],
+        "sentinel_mean_peak_ndvi": 0.87509164,
+        "landsat_mean_peak_ndvi": 0.9018824222222221,
+        "sentinel_valid_field_years": 50,
+        "landsat_valid_field_years": 45,
+        "landsat_missing_fields": [
+          "ia-r8"
+        ],
+        "eligible_observations": {
+          "sentinel": 282,
+          "landsat": 219
+        },
+        "audit_status": "corrected_metadata_verified_boa_add_offset"
+      }
+    },
+    {
+      "id": "interactive_map_layers_and_missing_data",
+      "description": "All 11 map layers build from the validated GeoJSON for all-fields and focused-field views; crop/size/NDVI/soil coloring, legends, units, static soil notes, and grey missing-field traces (including ia-r8 Landsat) work",
+      "passed": true,
+      "details": {
+        "errors": [],
+        "map_metric_count": 11,
+        "geojson_feature_count": 10,
+        "landsat_missing_fields": [
+          "ia-r8"
+        ]
+      }
+    },
+    {
+      "id": "soil_static_source_separation_and_drainage",
+      "description": "Soil views keep SSURGO and SoilGrids separate by source/property/depth/unit/method, keep all soil values static, mark SoilGrids AWC unavailable, and show consistent field/farm drainage map-unit shares without a composite soil score",
+      "passed": true,
+      "details": {
+        "errors": [],
+        "ssurgo_rows": 80,
+        "soilgrids_rows": 90,
+        "drainage_classes": 7
+      }
+    },
+    {
+      "id": "coverage_provenance_and_read_only_guards",
+      "description": "Phase 6 coverage/provenance views expose 38 explicit field-year gaps, 19 Landsat gaps, 119 missing-data notices, correction provenance/validation status, and minute-resolution timestamps; dashboard modules contain no runtime writes, deprecated width flags, or unsupported yield/recommendation/causal/risk/score claims, and versioned runtime outputs are unchanged after reads",
+      "passed": true,
+      "details": {
+        "errors": [],
+        "coverage_rows": 50,
+        "explicit_gap_field_years": 38,
+        "landsat_in_season_gap_field_years": 19,
+        "missing_notice_rows": 119,
+        "data_quality_summary": {
+          "validation_status": "passed",
+          "check_count": 11,
+          "failed_count": 0,
+          "validated_at_utc": "2026-12-22T01:47:10Z",
+          "field_count": 10,
+          "field_year_count": 50,
+          "weather_event_day_rows": 3425,
+          "ndvi_observation_rows": 863,
+          "missing_data_notice_rows": 119,
+          "ndvi_sensors_separate": true,
+          "soil_static_only": true,
+          "preservation_preserved": true,
+          "data_version": "phase6",
+          "sentinel2_correction_status": "applied_metadata_verified_boa_add_offset"
+        }
+      }
+    },
+    {
+      "id": "streamlit_app_smoke_and_interactions",
+      "description": "Phase 6 Streamlit AppTest renders all six dashboard tabs in corrected-Sentinel-2 mode, displays 0.875 corrected default peak and 0.230 ia-r8 2024 peak, truncates validation timestamps, uses readable table headings, preserves filter/sensor separation and missing ia-r8 Landsat handling, and shows the Landsat map warning without exceptions",
+      "passed": true,
+      "details": {
+        "errors": [],
+        "tabs": 6,
+        "sensor_views": 2
+      }
+    },
+    {
+      "id": "phase6_versioned_data_paths_cache_and_provenance",
+      "description": "Phase 6 dashboard loads only the versioned integrated-v2/analytics-v2 outputs with a version-aware cache separate from legacy, and propagates metadata-verified Sentinel-2 correction provenance, baseline/offset flags, and scene counts into NDVI observations",
+      "passed": true,
+      "details": {
+        "errors": [],
+        "data_version": "phase6",
+        "integrated_dir": "/home/coder/my-farm-advisor-runtime/data-pipeline/growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2",
+        "analytics_dir": "/home/coder/my-farm-advisor-runtime/data-pipeline/growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2",
+        "sentinel_offset_applied_scenes": 52,
+        "sentinel_no_offset_scenes": 10
+      }
+    },
+    {
+      "id": "phase6_corrected_sentinel2_statistics_and_ia_r8_investigation",
+      "description": "Phase 6 corrected Sentinel-2 peak mean is 0.875092 (from 0.673313), 2021 is unchanged at 0.882534, 2022+ is 0.873231 (from 0.621007), Landsat remains 0.901882, and ia-r8 2024 retains all 9 scenes with eligible peak 0.2299 well below other 2024 fields (0.8506-0.9129)",
+      "passed": true,
+      "details": {
+        "errors": [],
+        "sentinel_peak_mean_before": 0.673313,
+        "sentinel_peak_mean_after": 0.87509164,
+        "sentinel_2021_peak_mean": 0.8825341999999999,
+        "sentinel_2022_plus_peak_mean": 0.873231,
+        "landsat_peak_mean": 0.9018824222222221,
+        "ia_r8_2024_peak_ndvi": 0.229933,
+        "ia_r8_2024_peak_date": "2024-06-09",
+        "ia_r8_2024_retained_observations": 9,
+        "other_2024_field_peak_min": 0.850611,
+        "other_2024_field_peak_max": 0.91291
+      }
+    },
+    {
+      "id": "dashboard_presentation_and_readability_fixes",
+      "description": "Phase 6 dashboard presentation fixes are verified: chart title/legend spacing and value-label padding, distinct multi-year weather colors with selected-year outline, dark high-contrast map boundaries including missing fields, data-driven single-year NDVI peak range, minute-resolution validation timestamps, and readable table headings/labels",
+      "passed": true,
+      "details": {
+        "errors": [],
+        "weather_color_count": 7,
+        "map_boundary_color": "#173d20",
+        "map_missing_boundary_color": "#556155"
+      }
+    }
+  ],
+  "summary": {
+    "preservation": {
+      "baseline_manifest": "/home/coder/my-farm-advisor-runtime/data-pipeline/baselines/phase2_post_extension/runtime_sha256.csv",
+      "baseline_file_count": 10584,
+      "verification_mode": "sha256_all",
+      "sha256_recomputed_count": 10584,
+      "baseline_files_changed": 0,
+      "baseline_files_missing": 0,
+      "metadata_changed_but_same_hash": 0,
+      "changed_files": [],
+      "missing_files": [],
+      "new_files_total": 84,
+      "new_files": [
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/analytics_manifest.json",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/annual_crop_distribution.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/crop_composition_summary.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/farm_benchmark_averages.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/farm_summary.json",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/field_benchmark_metrics.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/field_crop_rotation_history.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/field_overview.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/field_year_crop_rotation.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/insights.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/insights.json",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/missing_data_notices.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/ndvi_consecutive_changes.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/ndvi_farm_year_sensor_summary.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/ndvi_field_sensor_summary.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/ndvi_field_year_sensor_summary.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/ndvi_historical_comparisons.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/soil_awc_availability.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/soil_farm_summary.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/soil_ssurgo_depth_profile.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/soil_ssurgo_drainage_farm_summary.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/soil_ssurgo_drainage_summary.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/soil_ssurgo_field_property_summary.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/soil_ssurgo_map_unit_composition.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/soilgrids_0_30cm_summary.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/soilgrids_depth_profile.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/validation_report.json",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/weather_event_days.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/weather_farm_period_summary.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/weather_farm_year_summary.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/weather_field_year_metrics.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/weather_historical_comparisons.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/analytics_manifest.json",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/annual_crop_distribution.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/crop_composition_summary.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/farm_benchmark_averages.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/farm_summary.json",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/field_benchmark_metrics.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/field_crop_rotation_history.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/field_overview.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/field_year_crop_rotation.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/insights.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/insights.json",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/missing_data_notices.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/ndvi_consecutive_changes.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/ndvi_farm_year_sensor_summary.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/ndvi_field_sensor_summary.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/ndvi_field_year_sensor_summary.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/ndvi_historical_comparisons.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soil_awc_availability.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soil_farm_summary.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soil_ssurgo_depth_profile.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soil_ssurgo_drainage_farm_summary.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soil_ssurgo_drainage_summary.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soil_ssurgo_field_property_summary.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soil_ssurgo_map_unit_composition.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soilgrids_0_30cm_summary.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soilgrids_depth_profile.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/validation_report.json",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/weather_event_days.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/weather_farm_period_summary.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/weather_farm_year_summary.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/weather_field_year_metrics.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/weather_historical_comparisons.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/integrated/daily_weather.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/integrated/data_coverage_by_field_year.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/integrated/data_coverage_manifest.json",
+        "growers/ia-story-grower/farms/story-east-farm/derived/integrated/field_master.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/integrated/field_master.geojson",
+        "growers/ia-story-grower/farms/story-east-farm/derived/integrated/field_year_master.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/integrated/ndvi_observations.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/integrated/soil_properties.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/integrated/soil_ssurgo_summary.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/integrated/validation_report.json",
+        "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/daily_weather.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/data_coverage_by_field_year.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/data_coverage_manifest.json",
+        "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/field_master.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/field_master.geojson",
+        "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/field_year_master.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/ndvi_observations.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/soil_properties.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/soil_ssurgo_summary.csv",
+        "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/validation_report.json"
+      ],
+      "expected_new_files": 84,
+      "unexpected_new_files": [],
+      "expected_new_prefixes": [
+        "growers/ia-story-grower/farms/story-east-farm/derived/integrated/",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics/",
+        "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/",
+        "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/"
+      ],
+      "preserved": true
+    },
+    "runtime_outputs": {
+      "file_count": 42,
+      "files": [
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/analytics_manifest.json",
+          "bytes": 71244,
+          "sha256": "f872deab016ae29583b324dada04d1797d949341eff1f27fc958afe4741ef199"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/annual_crop_distribution.csv",
+          "bytes": 1183,
+          "sha256": "c1c545b6c82d84d2189fd0e9a34a747991ae3aa2a0fbeb1f5256a16290525634"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/crop_composition_summary.csv",
+          "bytes": 392,
+          "sha256": "6156fad3247645d58b5ccad957f8d0fc08b90fc9707f9b02341065f7f4b31cd9"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/farm_benchmark_averages.csv",
+          "bytes": 14479,
+          "sha256": "ce2b792215b18b7a3d739e1b623026bb7f0d3aeb13c5fcef16d67bb7cc85b2b3"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/farm_summary.json",
+          "bytes": 137089,
+          "sha256": "bead545d200ce7d1492a5e547658d11845bc0a9fcca54f14beed1761025d416e"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/field_benchmark_metrics.csv",
+          "bytes": 172297,
+          "sha256": "1ebcb54db417dadb8c692dcaa1c35faa6ca606f86eb2128a2516ad3faabad101"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/field_crop_rotation_history.csv",
+          "bytes": 1828,
+          "sha256": "0995ee024be13395cdcf8796b0ce57dc3b2f21d07cec0ac00ad05a2ac390ffb7"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/field_overview.csv",
+          "bytes": 3884,
+          "sha256": "7d64e0e469fa586358a83f6e715dfdf243bb685a9143667334820b6cb2e51030"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/field_year_crop_rotation.csv",
+          "bytes": 5574,
+          "sha256": "f86a822d3a7d0305bc2969a2924413e7b18726604f0be084dc6dd1a863d474b8"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/insights.csv",
+          "bytes": 41990,
+          "sha256": "2b7ec728885e0f4cf30fc3f48d78644b1c04b107d3ffdcedcda32c4e1f7d0723"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/insights.json",
+          "bytes": 56358,
+          "sha256": "bb79af60f0f6d7a31d440667ad292c5d93a117e5ecce79535611c9d9ebc31274"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/missing_data_notices.csv",
+          "bytes": 49799,
+          "sha256": "9b80ecd944c68d4b8af04360f39a5724d82c0d43adc74084abcabc63bee3de18"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/ndvi_consecutive_changes.csv",
+          "bytes": 175994,
+          "sha256": "b8132ee57825fa00e9f1964db0cf53811d9d05c5c763561c60a60ae6accf963b"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/ndvi_farm_year_sensor_summary.csv",
+          "bytes": 2123,
+          "sha256": "6e8dc423962989e4f8fff734945edf15a2bb5bb96a53b851718f26cb9282c9f3"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/ndvi_field_sensor_summary.csv",
+          "bytes": 3480,
+          "sha256": "9fcf930174fded3a1ed1bbcd94458ea7176b364fc85d4396d72bc08f807f5cff"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/ndvi_field_year_sensor_summary.csv",
+          "bytes": 46726,
+          "sha256": "8233e34980afcb66af8b3b2ddbf600a2c982a12d6e9f7c079fee0b746bdd9e58"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/ndvi_historical_comparisons.csv",
+          "bytes": 43769,
+          "sha256": "4f6a0365ee34bd2af47744168a401882dd07afb7d299b2b8a055d40a6159837c"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soil_awc_availability.csv",
+          "bytes": 643,
+          "sha256": "9a9d909e1830670d7f109c3b15d3a610bc6f61e2ef8e1393afd45684417065e9"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soil_farm_summary.csv",
+          "bytes": 19962,
+          "sha256": "a5c4afc2e34c08afbd0246f52812162522721c9260ed4bdf383be1134bbf3236"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soil_ssurgo_depth_profile.csv",
+          "bytes": 254328,
+          "sha256": "4809a3bb137401e3ca3caeb7fbf600665c6613e8e7e40613256ef93fc737b0c2"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soil_ssurgo_drainage_farm_summary.csv",
+          "bytes": 2737,
+          "sha256": "04094b443ea9e143dc1a42df4a49a75129a45aa075cda960c61014e13ec3d060"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soil_ssurgo_drainage_summary.csv",
+          "bytes": 16739,
+          "sha256": "b6f3c15e40fb9c370a104fbaea668303a2d5a99601880f3f1f36349e1e09b84f"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soil_ssurgo_field_property_summary.csv",
+          "bytes": 42175,
+          "sha256": "6628748871ddbc0578d666c562ac7d2ca316f56bcf8d1016a35b53f00d5ac576"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soil_ssurgo_map_unit_composition.csv",
+          "bytes": 12787,
+          "sha256": "716c0b2fde21aa4ef09825cb6a5e2cc12baf4e5775a5dbbf4d493868c7b5c118"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soilgrids_0_30cm_summary.csv",
+          "bytes": 40057,
+          "sha256": "d38903312890b02eedc87a79915a0144d7236518dd1141e5443f10775ce73f85"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/soilgrids_depth_profile.csv",
+          "bytes": 128550,
+          "sha256": "275bb62e467759d078e3f342f43b74f12187a65c9b80559760da318141898148"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/validation_report.json",
+          "bytes": 37287,
+          "sha256": "80c3b80256e7e5511a9b13055c60f49b4160184c54f0aa75561f8efd34556023"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/weather_event_days.csv",
+          "bytes": 466089,
+          "sha256": "0f513252382a135ca62a349f143b4621996ee7f07372940cfd6912a0fb26f439"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/weather_farm_period_summary.csv",
+          "bytes": 2432,
+          "sha256": "46928735aeaad05312317c7ee78a885278bd2ef4dbe8e9336efcbe78fce2d333"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/weather_farm_year_summary.csv",
+          "bytes": 4535,
+          "sha256": "7686638d31fe35a63629cc201d79ff65e5fd5bf0df633427910171124f2ee11c"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/weather_field_year_metrics.csv",
+          "bytes": 20639,
+          "sha256": "c8e1a0bbd43972d38b91634dd01f2f896be3dbd5bce135647c68e00ff6a77a76"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/analytics-v2/weather_historical_comparisons.csv",
+          "bytes": 113416,
+          "sha256": "4b8955468648da9c1e2f275a65276572ee1d2b2d39c2f391af44200ff5df5ec4"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/daily_weather.csv",
+          "bytes": 4077938,
+          "sha256": "9fb9cc7527bd39efc308a8aea2c2d3a9ba6b20f203ac095a47b62fe19af14acb"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/data_coverage_by_field_year.csv",
+          "bytes": 16775,
+          "sha256": "506c5fdbb0b273ead4dabd2f3d3c8adfeb5412e0b919bb8fc272ed59ce3fdec9"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/data_coverage_manifest.json",
+          "bytes": 90353,
+          "sha256": "e1eb83642c3f13d2ee3cc0db0159727f69c5ce92e3b51cbc5bbf218db6d860ce"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/field_master.csv",
+          "bytes": 7518,
+          "sha256": "851e15e8d2e4425b634457cd98a559bab42b08b22b76a839d7445f25894f0b0a"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/field_master.geojson",
+          "bytes": 47285,
+          "sha256": "5578dc5d0122fbb9af09ac7390955a3597416bbe1c484d4eb541587ff20626a5"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/field_year_master.csv",
+          "bytes": 52004,
+          "sha256": "ae7ef38d32f6a7a9372fbacbff0fa4680368a2f2719e3eaf82b9f8b1ff84c54b"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/ndvi_observations.csv",
+          "bytes": 613156,
+          "sha256": "746ab328abfa510c62672877d57048e4a22f5499672d5d532992bb3f5b220374"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/soil_properties.csv",
+          "bytes": 1000211,
+          "sha256": "6f71d67365d7d34e087247bc17ed7ea8baf478120e3e2bfe6d9accd602a50000"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/soil_ssurgo_summary.csv",
+          "bytes": 2122,
+          "sha256": "c1e4c9c6f6fd3c78742092a15c931c9ebe3b3b45405d02b008974bd33f6aa054"
+        },
+        {
+          "relative_path": "growers/ia-story-grower/farms/story-east-farm/derived/integrated-v2/validation_report.json",
+          "bytes": 30780,
+          "sha256": "2ef11b6118dd3462b3c4a1c9f86a77376d4225edc81556ace7914bc87c92aea8"
+        }
+      ]
+    },
+    "dashboard_scope": {
+      "grower_slug": "ia-story-grower",
+      "farm_slug": "story-east-farm",
+      "farm_display_name": "Story East Farm",
+      "years": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "fields": [
+        "ia-r1",
+        "ia-r2",
+        "ia-r3",
+        "ia-r4",
+        "ia-r5",
+        "ia-r6",
+        "ia-r7",
+        "ia-r8",
+        "ia-r9",
+        "ia-r10"
+      ],
+      "field_count": 10,
+      "field_year_count": 50
+    },
+    "ndvi_scaling_audit": {
+      "status": "corrected_metadata_verified_boa_add_offset",
+      "summary": "Phase 6 Sentinel-2 NDVI was recomputed from original manifest raw red/NIR/SCL rasters with the source-metadata-verified BOA_ADD_OFFSET applied once to processing baseline 04.00+ scenes (-1000 DN); pre-04.00 scenes have no offset and are unchanged. The 5-year Sentinel-2 field-year peak NDVI mean is 0.8751 (was 0.6733 in preserved Phase 3/4 outputs), compared with unchanged Landsat 0.9019. Original Phase 3/4 outputs, Phase 2 baseline, and all source rasters remain byte-for-byte preserved; corrected Phase 6 outputs live in separate derived/integrated-v2 and derived/analytics-v2 directories.",
+      "sentinel_2_peak_mean_reported": 0.673313,
+      "sentinel_2_peak_mean_offset_corrected": 0.875092,
+      "landsat_peak_mean_reported": 0.901882,
+      "sentinel_2_2021_peak_mean": 0.882534,
+      "sentinel_2_2022_plus_reported_peak_mean": 0.621007,
+      "sentinel_2_2022_plus_corrected_peak_mean": 0.873231,
+      "verified_checks": [
+        "Source scene metadata (Planetary Computer STAC cross-checked with MTD_MSIL2A.xml) was verified for all 62 unique Sentinel-2 scenes: processing baselines 02.12, 03.00, 04.00, 05.09, 05.10, and 05.11; BOA quantification 10000 for every scene.",
+        "52 baseline 04.00+ scenes declare BOA_ADD_OFFSET -1000 DN for B04 red (band_id 3) and B08 NIR (band_id 7); 10 pre-04.00 scenes declare no offset and are used unchanged.",
+        "Raw red/NIR/SCL rasters have no scale/offset tags and use integer DN; the double-correction guard refuses inputs already carrying nonzero scale/offset tags or non-integer DN.",
+        "Red/NIR share CRS, shape, and transform; SCL is the documented 2x coarser grid in the same CRS and covering the red/NIR extent, reprojected to the red/NIR grid with nearest-neighbor before SCL cloud masking (classes 3, 8, 9, 10, 11).",
+        "Valid-pixel logic requires corrected red/NIR > 0, finite NDVI in [-1, 1], and minimum field-pixel fraction 0.80; low-valid and zero-valid scenes remain explicit flags, never zero-filled or interpolated.",
+        "Seasonal filtering uses actual scene dates and keeps only Apr 1-Sep 30 in-season scenes with quality_flag = ok for peaks and trends; Sentinel-2 and Landsat remain strictly separate with no combined index.",
+        "Landsat Collection 2 scaling (0.0000275 scale, -0.2 offset), QA_PIXEL bits 1-5 mask, valid-pixel fraction, and seasonal filter are unchanged and verified; Landsat has no eligible in-season observations for ia-r8 in 2021-2025.",
+        "ia-r8 2024 remains unusually low after verified offset correction: eligible in-season observations are 0.1713 (2024-04-15), 0.1891 (2024-05-23), and 0.2299 (2024-06-09, observed peak) versus 0.8506-0.9129 for the other nine 2024 fields; low-valid scenes on 2024-07-27, 2024-08-01, and 2024-09-30 remain explicitly flagged (corrected means 0.7259, 0.8196, 0.3821). All 9 Sentinel-2 observations for ia-r8 in 2024 are retained, no values are removed or interpolated, and no explanation is forced.",
+        "No original raster, dataset, prior assignment output, Phase 2 baseline file, or validated Phase 3/4 runtime output was modified; Phase 6 writes only derived/integrated-v2 and derived/analytics-v2."
+      ],
+      "dashboard_guidance": "Keep Sentinel-2 and Landsat in separate views with this metadata-verified correction caveat. Compare sensor magnitudes only after acknowledging the documented ia-r8 2024 residual low trajectory. Corrected values contain no yield estimates, no management recommendations, no causal claims, no agronomic risk classifications, and no composite soil-health scores."
+    },
+    "phase6_correction": {
+      "enabled": true,
+      "status": "applied_metadata_verified_boa_add_offset",
+      "metadata_snapshot": "sentinel2_scene_metadata.json",
+      "metadata_snapshot_sha256": "c3e66647e78a6d59c678b3ae158e78d59597307281f75b8a35942b800d79de52",
+      "metadata_scene_count": 62,
+      "manifest_scene_count": 62,
+      "baseline_scene_counts": {
+        "02.12": 5,
+        "03.00": 5,
+        "04.00": 10,
+        "05.09": 11,
+        "05.10": 10,
+        "05.11": 21
+      },
+      "offset_applied_scene_count": 52,
+      "no_offset_scene_count": 10,
+      "boa_quantification_value": "10000",
+      "offset_rule": "Apply metadata-verified BOA_ADD_OFFSET to raw red/nir DN only when present in source scene metadata; baseline 04.00+ carries -1000 DN, pre-04.00 scenes have no offset and are used unchanged.",
+      "double_correction_guard": "Refuse inputs whose raw red/nir rasters carry nonzero scale/offset tags or non-integer DN; source metadata offsets are applied once.",
+      "alignment_verification": "Red/nir must share CRS, shape, and transform; SCL must share CRS, be coarser or equal resolution, cover the red/nir extent, and is reprojected to the red/nir grid with nearest-neighbor before cloud masking.",
+      "scl_invalid_classes": [
+        3,
+        8,
+        9,
+        10,
+        11
+      ],
+      "provenance_columns": [
+        "sentinel2_processing_baseline",
+        "sentinel2_boa_quantification_value",
+        "sentinel2_boa_add_offset_red_dn",
+        "sentinel2_boa_add_offset_nir_dn",
+        "sentinel2_offset_applied",
+        "sentinel2_correction_method",
+        "sentinel2_uncorrected_mean_ndvi",
+        "sentinel2_source_red_tif",
+        "sentinel2_source_nir_tif",
+        "sentinel2_source_scl_tif"
+      ],
+      "statistics": {
+        "sentinel_peak_mean_before": 0.673313,
+        "sentinel_peak_mean_after": 0.875092,
+        "sentinel_2021_peak_mean_before": 0.882534,
+        "sentinel_2021_peak_mean_after": 0.882534,
+        "sentinel_2022_plus_peak_mean_before": 0.621007,
+        "sentinel_2022_plus_peak_mean_after": 0.873231,
+        "landsat_peak_mean": 0.901882,
+        "sentinel_eligible_field_year_count": 50,
+        "sentinel_eligible_observation_count": 282,
+        "landsat_eligible_field_year_count": 45
+      }
+    }
+  },
+  "definitions": {
+    "growing_season_label": "Apr 1-Sep 30",
+    "gdd_formula": "max(0, min((T2M_MAX + T2M_MIN) / 2, 30) - 10)",
+    "gdd_base_c": 10.0,
+    "gdd_cap_c": 30.0,
+    "gdd_milestones_c_day": [
+      500.0,
+      1000.0
+    ],
+    "heavy_precipitation_mm": 25.0,
+    "hot_day_c": 30.0,
+    "extreme_heat_c": 35.0,
+    "frost_c": 0.0,
+    "ndvi_change_threshold": 0.05,
+    "min_valid_fraction": 0.8,
+    "ndvi_sensors": [
+      "sentinel",
+      "landsat"
+    ],
+    "ndvi_no_interpolation": true,
+    "ndvi_trend_method": "ordinary_least_squares_mean_ndvi_vs_days_since_apr_1",
+    "ndvi_trend_reported_unit": "NDVI index per 30 days",
+    "field_count_average_definition": "unweighted mean across fields or field-years with non-missing values",
+    "acreage_weighted_average_definition": "mean weighted by field geometry_area_acres (or ha), excluding rows with missing values and non-positive weights",
+    "soil_ssurgo_horizon_scope": "horizons with top depth <30 cm; bottoms may extend deeper",
+    "soil_ssurgo_weighting": "map_unit_area_fraction * (comppct_r / 100) * horizon_thickness_cm, normalized across horizon rows for each field/property",
+    "soil_ssurgo_weighted_method": "ssurgo_area_component_thickness_weighted_topsoil_top_lt_30cm",
+    "soil_ssurgo_unweighted_method": "unweighted mean across SSURGO horizon rows (matches legacy summary method)",
+    "soil_ssurgo_unweighted_method_id": "ssurgo_unweighted_horizon_mean_top_lt_30cm",
+    "soilgrids_depth_weighting": "standard interval thickness weights 5/30, 10/30, 15/30 for 0-5, 5-15, 15-30 cm",
+    "soilgrids_0_30cm_weighted_method": "soilgrids_0_30cm_fixed_interval_thickness_weighted",
+    "soilgrids_0_30cm_unweighted_method": "soilgrids_0_30cm_unweighted_depth_mean",
+    "soil_static_only": true,
+    "soil_sources_merged": false,
+    "soilgrids_awc_supported": false,
+    "no_yield_estimates": true,
+    "no_management_recommendations": true,
+    "no_causal_claims": true,
+    "no_agronomic_risk_classifications": true,
+    "no_composite_soil_health_scores": true,
+    "sentinel2_correction_metadata_verified": true,
+    "sentinel2_correction_applied_once": true,
+    "sentinel2_correction_preserves_original_outputs": true,
+    "sentinel2_scl_cloud_mask_classes": [
+      3,
+      8,
+      9,
+      10,
+      11
+    ]
+  },
+  "limitations": [
+    "Phase 6 corrected Sentinel-2 outputs are written to separate versioned directories (derived/integrated-v2 and derived/analytics-v2); original Sentinel-2 and Landsat rasters, Phase 2 baseline files, prior assignment outputs, and validated Phase 3/4 outputs remain unchanged.",
+    "Sentinel-2 NDVI in Phase 6 is recomputed from original manifest raw red/NIR/SCL rasters using metadata-verified BOA_ADD_OFFSET values from source scene metadata; baseline 04.00 and later scenes use -1000 DN, pre-04.00 scenes have no offset, and raw rasters are checked for scale/offset tags to avoid double correction.",
+    "Landsat remains unchanged and separate: no combined or interpolated Sentinel-2/Landsat NDVI index is computed.",
+    "All Phase 4 analytical outputs are derived from the validated Phase 3 integrated tables; no Phase 3 dataset or prior assignment output is modified.",
+    "Static soil properties are reported separately from annual weather, crop, and NDVI observations; no soil value is assigned a year.",
+    "SSURGO and SoilGrids values are kept separate by source, property, depth, unit, and aggregation method; overlapping properties are not merged or averaged across sources.",
+    "SSURGO horizon metrics use the existing top-depth <30 cm scope; horizon bottoms may extend to 140 cm. Unweighted and area/component/thickness-weighted SSURGO means are both reported and labeled.",
+    "SSURGO component percentages can sum to less than 100% of a map unit; SSURGO component-area shares therefore cover only tabulated components, while unique map-unit area fractions sum to 100% of each field. Both map-unit and component area shares are reported separately in drainage summaries.",
+    "SoilGrids 0-30 cm depth-weighted summaries use fixed standard-interval thickness weights (5/30, 10/30, 15/30) and are reported alongside the preserved depth-specific profiles.",
+    "SoilGrids has no available-water-capacity band in the release used; no AWC value is imputed and this gap is explicit.",
+    "Landsat scenes are missing in documented months for 19 field-years, and ia-r8 has no eligible in-season Landsat observations in 2021-2025 because all in-season scenes are low-valid or no-valid; missing peaks and trends remain blank, never zero.",
+    "Sentinel-2 and Landsat NDVI observations, trends, peaks, and summaries remain separate by sensor; no combined or interpolated NDVI index is computed.",
+    "Weather is NASA POWER grid-cell data, not field-measured weather; growing-season metrics use the approved April 1-September 30 window.",
+    "CDL composition leaves a small explicit unclassified remainder (0.10-2.11%); crop labels are not inferred from NDVI.",
+    "Automated insights are descriptive templates based only on verified metrics and include explicit limitations and missing-data notices; no yield estimates, crop production forecasts, fertilizer or management recommendations, causal claims, agronomic risk classifications, or composite soil-health scores are produced.",
+    "Field-count averages and acreage-weighted averages are reported separately; NDVI averages use only fields/years with eligible in-season observations and report valid counts.",
+    "The runtime farm.json display_name is 'Default Farm'; the dashboard configuration supplies the display label 'Story East Farm'.",
+    "The ia-r8 2024 Sentinel-2 trajectory remains unusually low relative to other fields after verified offset correction; original observations are retained, no explanation is forced, and no values are removed or interpolated."
+  ]
+}

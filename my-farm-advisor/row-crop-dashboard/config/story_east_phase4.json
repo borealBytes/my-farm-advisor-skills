@@ -1,0 +1,103 @@
+{
+  "config_version": "1.0",
+  "project": "row-crop-intelligence-dashboard",
+  "phase": "phase-4-analytical-metrics-and-soil-intelligence",
+  "scope": {
+    "grower_slug": "ia-story-grower",
+    "farm_slug": "story-east-farm",
+    "farm_display_name": "Story East Farm",
+    "years": [
+      2021,
+      2022,
+      2023,
+      2024,
+      2025
+    ],
+    "expected_field_count": 10,
+    "expected_field_ids": [
+      "ia-r1",
+      "ia-r2",
+      "ia-r3",
+      "ia-r4",
+      "ia-r5",
+      "ia-r6",
+      "ia-r7",
+      "ia-r8",
+      "ia-r9",
+      "ia-r10"
+    ],
+    "expected_field_year_count": 50,
+    "authoritative_crop_table": "derived/tables/story_east_cdl_2021_2025_full_composition.csv",
+    "ssurgo_horizons_table": "derived/tables/story_east_full_ssurgo.csv",
+    "ssurgo_summary_table": "derived/tables/story_east_ssurgo_summary.csv",
+    "soilgrids_stats_table": "shared/soilgrids/tables/soilgrids_field_stats.parquet",
+    "farm_weather_table": "derived/tables/story_east_weather_2021_2025.csv",
+    "integrated_input_subdir": "derived/integrated",
+    "output_subdir": "derived/analytics",
+    "baseline_manifest": "baselines/phase2_post_extension/runtime_sha256.csv",
+    "phase2_baseline_summary": "baselines/phase2_post_extension/summary.json",
+    "approved_new_output_prefixes": [
+      "derived/integrated",
+      "derived/analytics",
+      "derived/integrated-v2",
+      "derived/analytics-v2"
+    ]
+  },
+  "definitions": {
+    "growing_season_label": "Apr 1-Sep 30",
+    "gdd_formula": "max(0, min((T2M_MAX + T2M_MIN) / 2, 30) - 10)",
+    "gdd_base_c": 10.0,
+    "gdd_cap_c": 30.0,
+    "gdd_milestones_c_day": [
+      500.0,
+      1000.0
+    ],
+    "heavy_precipitation_mm": 25.0,
+    "hot_day_c": 30.0,
+    "extreme_heat_c": 35.0,
+    "frost_c": 0.0,
+    "ndvi_change_threshold": 0.05,
+    "min_valid_fraction": 0.8,
+    "ndvi_sensors": [
+      "sentinel",
+      "landsat"
+    ],
+    "ndvi_no_interpolation": true,
+    "ndvi_trend_method": "ordinary_least_squares_mean_ndvi_vs_days_since_apr_1",
+    "ndvi_trend_reported_unit": "NDVI index per 30 days",
+    "field_count_average_definition": "unweighted mean across fields or field-years with non-missing values",
+    "acreage_weighted_average_definition": "mean weighted by field geometry_area_acres (or ha), excluding rows with missing values and non-positive weights",
+    "soil_ssurgo_horizon_scope": "horizons with top depth <30 cm; bottoms may extend deeper",
+    "soil_ssurgo_weighting": "map_unit_area_fraction * (comppct_r / 100) * horizon_thickness_cm, normalized across horizon rows for each field/property",
+    "soil_ssurgo_weighted_method": "ssurgo_area_component_thickness_weighted_topsoil_top_lt_30cm",
+    "soil_ssurgo_unweighted_method": "unweighted mean across SSURGO horizon rows (matches legacy summary method)",
+    "soil_ssurgo_unweighted_method_id": "ssurgo_unweighted_horizon_mean_top_lt_30cm",
+    "soilgrids_depth_weighting": "standard interval thickness weights 5/30, 10/30, 15/30 for 0-5, 5-15, 15-30 cm",
+    "soilgrids_0_30cm_weighted_method": "soilgrids_0_30cm_fixed_interval_thickness_weighted",
+    "soilgrids_0_30cm_unweighted_method": "soilgrids_0_30cm_unweighted_depth_mean",
+    "soil_static_only": true,
+    "soil_sources_merged": false,
+    "soilgrids_awc_supported": false,
+    "no_yield_estimates": true,
+    "no_management_recommendations": true,
+    "no_causal_claims": true,
+    "no_agronomic_risk_classifications": true,
+    "no_composite_soil_health_scores": true
+  },
+  "limitations": [
+    "All Phase 4 analytical outputs are derived from the validated Phase 3 integrated tables; no Phase 3 dataset or prior assignment output is modified.",
+    "Static soil properties are reported separately from annual weather, crop, and NDVI observations; no soil value is assigned a year.",
+    "SSURGO and SoilGrids values are kept separate by source, property, depth, unit, and aggregation method; overlapping properties are not merged or averaged across sources.",
+    "SSURGO horizon metrics use the existing top-depth <30 cm scope; horizon bottoms may extend to 140 cm. Unweighted and area/component/thickness-weighted SSURGO means are both reported and labeled.",
+    "SSURGO component percentages can sum to less than 100% of a map unit; SSURGO component-area shares therefore cover only tabulated components, while unique map-unit area fractions sum to 100% of each field. Both map-unit and component area shares are reported separately in drainage summaries.",
+    "SoilGrids 0-30 cm depth-weighted summaries use fixed standard-interval thickness weights (5/30, 10/30, 15/30) and are reported alongside the preserved depth-specific profiles.",
+    "SoilGrids has no available-water-capacity band in the release used; no AWC value is imputed and this gap is explicit.",
+    "Landsat scenes are missing in documented months for 19 field-years, and ia-r8 has no eligible in-season Landsat observations in 2021-2025 because all in-season scenes are low-valid or no-valid; missing peaks and trends remain blank, never zero.",
+    "Sentinel-2 and Landsat NDVI observations, trends, peaks, and summaries remain separate by sensor; no combined or interpolated NDVI index is computed.",
+    "Weather is NASA POWER grid-cell data, not field-measured weather; growing-season metrics use the approved April 1-September 30 window.",
+    "CDL composition leaves a small explicit unclassified remainder (0.10-2.11%); crop labels are not inferred from NDVI.",
+    "Automated insights are descriptive templates based only on verified metrics and include explicit limitations and missing-data notices; no yield estimates, crop production forecasts, fertilizer or management recommendations, causal claims, agronomic risk classifications, or composite soil-health scores are produced.",
+    "Field-count averages and acreage-weighted averages are reported separately; NDVI averages use only fields/years with eligible in-season observations and report valid counts.",
+    "The runtime farm.json display_name is 'Default Farm'; the dashboard configuration supplies the display label 'Story East Farm'."
+  ]
+}

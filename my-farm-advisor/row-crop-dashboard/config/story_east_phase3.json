@@ -1,0 +1,78 @@
+{
+  "config_version": "1.0",
+  "project": "row-crop-intelligence-dashboard",
+  "phase": "phase-3-integrated-agricultural-data-model",
+  "scope": {
+    "grower_slug": "ia-story-grower",
+    "farm_slug": "story-east-farm",
+    "farm_display_name": "Story East Farm",
+    "years": [
+      2021,
+      2022,
+      2023,
+      2024,
+      2025
+    ],
+    "expected_field_count": 10,
+    "expected_field_ids": [
+      "ia-r1",
+      "ia-r2",
+      "ia-r3",
+      "ia-r4",
+      "ia-r5",
+      "ia-r6",
+      "ia-r7",
+      "ia-r8",
+      "ia-r9",
+      "ia-r10"
+    ],
+    "expected_field_year_count": 50,
+    "authoritative_crop_table": "derived/tables/story_east_cdl_2021_2025_full_composition.csv",
+    "ssurgo_horizons_table": "derived/tables/story_east_full_ssurgo.csv",
+    "ssurgo_summary_table": "derived/tables/story_east_ssurgo_summary.csv",
+    "soilgrids_stats_table": "shared/soilgrids/tables/soilgrids_field_stats.parquet",
+    "farm_weather_table": "derived/tables/story_east_weather_2021_2025.csv",
+    "output_subdir": "derived/integrated",
+    "baseline_manifest": "baselines/phase2_post_extension/runtime_sha256.csv",
+    "phase2_baseline_summary": "baselines/phase2_post_extension/summary.json",
+    "approved_new_output_prefixes": [
+      "derived/integrated",
+      "derived/analytics",
+      "derived/integrated-v2",
+      "derived/analytics-v2"
+    ]
+  },
+  "definitions": {
+    "growing_season_label": "Apr 1-Sep 30",
+    "gdd_formula": "max(0, min((T2M_MAX + T2M_MIN) / 2, 30) - 10)",
+    "gdd_base_c": 10.0,
+    "gdd_cap_c": 30.0,
+    "gdd_milestones_c_day": [
+      500.0,
+      1000.0
+    ],
+    "heavy_precipitation_mm": 25.0,
+    "hot_day_c": 30.0,
+    "extreme_heat_c": 35.0,
+    "frost_c": 0.0,
+    "ndvi_change_threshold": 0.05,
+    "min_valid_fraction": 0.8,
+    "ndvi_sensors": [
+      "sentinel",
+      "landsat"
+    ],
+    "ndvi_no_interpolation": true
+  },
+  "limitations": [
+    "Static soil properties are reported separately from annual weather, crop, and NDVI observations; no soil value is assigned a year.",
+    "SSURGO and SoilGrids rows are kept distinguishable by soil_source, property, depth, unit, and aggregation level; overlapping properties are not merged or averaged across sources.",
+    "SSURGO horizons come from the existing workflow scope of horizons with top depth < 30 cm (horizon bottoms may extend deeper); SSURGO summary rows retain the existing pipeline aggregation and exclude legacy placeholder ph_constraint/erosion_risk columns.",
+    "SoilGrids is a 250 m global gridded product covering 0-5 cm, 5-15 cm, and 15-30 cm depths for nine bands; it has no available-water-capacity band and is coarser than SSURGO map units.",
+    "Landsat scenes are missing in documented months for some field-years; missing months are recorded explicitly and no observations or zero values are fabricated.",
+    "Sentinel-2 and Landsat NDVI observations remain separate by sensor identity; composite rasters are existing additive outputs and were not rewritten.",
+    "Legacy r1-r5 NDVI join tables retain historical 2024/2025 Unknown crop labels; the integrated field-year master resolves crop labels from story_east_cdl_2021_2025_full_composition.csv without rewriting NDVI outputs or duplicating field-year rows.",
+    "No yield estimate, management claim, causal claim, or composite soil-health score is created.",
+    "Weather is NASA POWER grid-cell data, not field-measured weather.",
+    "The runtime farm.json display_name is 'Default Farm'; the dashboard configuration supplies the display label 'Story East Farm'."
+  ]
+}

@@ -668,3 +668,45 @@ NDVI observations, events, and caption) are written under
 `$DATA_PIPELINE_DATA_ROOT/data-pipeline/growers/ia-story-grower/farms/story-east-farm/fields/ia-r3/derived/dashboards/`
 so they stay outside Git. `--repo-output` copies the identical validated PNG to
 `reports/assignment-3/dashboards/`.
+
+## Final Project — Row Crop Intelligence Dashboard
+
+This branch adds the Row Crop Intelligence Dashboard workflow under
+[`my-farm-advisor/row-crop-dashboard/`](my-farm-advisor/row-crop-dashboard/README.md):
+a configuration-driven Phase 3 integrated agricultural data model, Phase 4
+descriptive analytics and static soil intelligence, a read-only Phase 5
+Streamlit dashboard, and an opt-in Phase 6 metadata-verified Sentinel-2
+`BOA_ADD_OFFSET` correction with separately versioned outputs and dashboard
+presentation fixes.
+
+**Coverage:** Story East Farm (`ia-story-grower` / `story-east-farm`), Story
+County, Iowa; all **10 fields** (`ia-r1`–`ia-r10`), **2021–2025**, **50
+field-years**, **3,178.5 acres**. The dashboard has six tabs, dynamic
+grower/farm/field/year filters, 11 map layers, strict Sentinel-2/Landsat
+separation, static soil views, and coverage/provenance. Phase 6 corrected
+Sentinel-2 5-year mean peak NDVI is **0.875092** (preserved Phase 3/4:
+**0.673313**); Landsat remains unchanged at **0.901882**. `ia-r8` 2024 remains
+unusually low after correction and all 9 observations are retained without
+forced explanation or interpolation.
+
+**[Read the final project README, key findings, limitations, external runtime
+dependencies, and reviewer launch instructions](reports/final-project/README.md)**
+· [Concise summary](reports/final-project/FINAL_SUMMARY.md) ·
+[Submission inventory](reports/final-project/SUBMISSION_INVENTORY.md) ·
+[Readiness verification](reports/final-project/READINESS.md)
+
+```bash
+export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runtime
+
+# Launch the Phase 6 corrected-Sentinel-2 dashboard
+DASHBOARD_DATA_VERSION=phase6 \
+PYTHONDONTWRITEBYTECODE=1 \
+"$DATA_PIPELINE_DATA_ROOT/data-pipeline/.venv/bin/python" \
+  -m streamlit run my-farm-advisor/row-crop-dashboard/app.py
+```
+
+Runtime data, generated outputs, and original/versioned datasets remain outside
+Git under `$DATA_PIPELINE_DATA_ROOT/data-pipeline/`. Validation passed: Phase 6
+integrated **18/18**, analytics **11/11**, dashboard **14/14**, legacy
+dashboard **11/11**, unit/AppTest **68/68**, and `./scripts/validate.sh`
+**PASS**; 10,584 baseline files and all prior/legacy outputs remain preserved.

@@ -1,0 +1,72 @@
+{
+  "field": "il-r1",
+  "year": 2023,
+  "crop": {
+    "field_id": "il-r1",
+    "year": "2023",
+    "crop_code": "5",
+    "crop_name": "Soybeans",
+    "pixel_count": "3690",
+    "pct": "99.06",
+    "crop_source": "cdl"
+  },
+  "sentinel_window": [
+    "2023-03-26",
+    "2023-11-23"
+  ],
+  "sentinel_observations": 9,
+  "sentinel_quality": {
+    "count": 9,
+    "empty_rasters": 0,
+    "max_gap_days": 48,
+    "gap_count_over_30_days": 4
+  },
+  "weather_days": 243,
+  "calendar_days": 243,
+  "missing_weather_dates": [],
+  "missing_required_weather_values": {
+    "PRECTOTCORR": 0,
+    "T2M": 0,
+    "T2M_MAX": 0,
+    "T2M_MIN": 0
+  },
+  "weather_coverage_fraction": 1.0,
+  "precip_total_mm": 523.57,
+  "temperature_max_c": 37.63,
+  "temperature_max_date": "2023-07-28",
+  "temperature_min_c": -4.7,
+  "temperature_min_date": "2023-10-31",
+  "heat_days_ge_30c": 63,
+  "cold_days_le_threshold": 21,
+  "cold_threshold_c": 0.0,
+  "frost_date": "2023-04-24",
+  "gdd_start_rule": "day after last spring Tmin <= cold threshold within season",
+  "cumulative_gdd": 1994.22,
+  "gdd_base_c": 10.0,
+  "fastest_7d_gdd": {
+    "sum": 125.39,
+    "start": "2023-07-24",
+    "end": "2023-07-30"
+  },
+  "ndvi_peak": 0.6591,
+  "ndvi_peak_date": "2023-08-28",
+  "ndvi_fastest_rise": {
+    "from": "2023-06-09",
+    "to": "2023-07-11",
+    "change": 0.3918
+  },
+  "ndvi_largest_dip": {
+    "from": "2023-08-28",
+    "to": "2023-09-24",
+    "change": -0.4212
+  },
+  "wettest_day": {
+    "date": "2023-07-07",
+    "mm": 25.72
+  },
+  "longest_dry_spell": {
+    "start": "2023-10-30",
+    "end": "2023-11-16",
+    "days": 18
+  }
+}
